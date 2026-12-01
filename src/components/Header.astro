@@ -53,7 +53,7 @@ const hrefEn = rutaEquivalente(path, 'en');
     border-bottom: 1px solid #1C2733;
   }
   .nav { height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  .left { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .left { display: flex; align-items: center; gap: 32px; min-width: 0; }
   .brand {
     display: flex; align-items: center; gap: 12px;
     font-family: var(--font-display); font-weight: 700; font-size: 18px;
@@ -87,7 +87,7 @@ const hrefEn = rutaEquivalente(path, 'en');
   /* En pantallas angostas: se oculta "Stack" (y bajo 420px el nombre), para que todo quepa */
   @media (max-width: 560px) {
     .nav-stack { display: none; }
-    .left { gap: 10px; }
+    .left { gap: 20px; }
     .cta { margin-left: 4px; padding: 10px 12px; }
   }
   @media (max-width: 420px) {
