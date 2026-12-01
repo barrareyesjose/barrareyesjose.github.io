@@ -21,21 +21,24 @@ const hrefEn = rutaEquivalente(path, 'en');
 ---
 <header class="site-header">
   <nav class="container nav" aria-label={t('nav.aria')}>
-    <a href={rutaEn('/', lang)} class="brand" aria-label={t('nav.home')}>
-      <!-- Logo JB (ver LogoJB.astro) -->
-      <span class="brand-logo"><LogoJB height={26} /></span>
-      <span class="brand-name">José Barra</span>
-    </a>
-    <div class="links">
-      <a href={rutaEn('/proyectos/', lang)} aria-current={enProyectos ? 'page' : undefined}>{t('nav.projects')}</a>
-      <a href={rutaEn('/#stack', lang)} class="nav-stack">{t('nav.stack')}</a>
+    <!-- Lado izquierdo: logo + nombre, y a su derecha el selector de idioma -->
+    <div class="left">
+      <a href={rutaEn('/', lang)} class="brand" aria-label={t('nav.home')}>
+        <!-- Logo JB (ver LogoJB.astro) -->
+        <span class="brand-logo"><LogoJB height={26} /></span>
+        <span class="brand-name">José Barra</span>
+      </a>
 
       <!-- Selector de idioma: el idioma actual queda resaltado -->
       <div class="lang" role="group" aria-label={t('lang.aria')}>
         <a href={hrefEs} lang="es" hreflang="es" aria-current={lang === 'es' ? 'true' : undefined} title="Español">ES</a>
         <a href={hrefEn} lang="en" hreflang="en" aria-current={lang === 'en' ? 'true' : undefined} title="English">EN</a>
       </div>
+    </div>
 
+    <div class="links">
+      <a href={rutaEn('/proyectos/', lang)} aria-current={enProyectos ? 'page' : undefined}>{t('nav.projects')}</a>
+      <a href={rutaEn('/#stack', lang)} class="nav-stack">{t('nav.stack')}</a>
       <a href={rutaEn('/#contacto', lang)} class="btn btn-primary cta">{t('nav.contact')}</a>
     </div>
   </nav>
@@ -50,6 +53,7 @@ const hrefEn = rutaEquivalente(path, 'en');
     border-bottom: 1px solid #1C2733;
   }
   .nav { height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .left { display: flex; align-items: center; gap: 16px; min-width: 0; }
   .brand {
     display: flex; align-items: center; gap: 12px;
     font-family: var(--font-display); font-weight: 700; font-size: 18px;
@@ -65,7 +69,7 @@ const hrefEn = rutaEquivalente(path, 'en');
 
   /* Selector de idioma ES | EN (dos botones pegados, el activo resaltado) */
   .lang {
-    display: flex; margin-left: 8px; padding: 3px;
+    display: flex; padding: 3px;
     border: 1px solid var(--line-strong); border-radius: 8px;
   }
   .lang a {
@@ -80,10 +84,10 @@ const hrefEn = rutaEquivalente(path, 'en');
   .progress { height: 2px; background: var(--surface-2); }
   .progress-bar { height: 2px; width: 0; background: var(--accent); }
 
-  /* En pantallas angostas: se oculta "Stack" y el nombre, para que quepa el selector */
+  /* En pantallas angostas: se oculta "Stack" (y bajo 420px el nombre), para que todo quepa */
   @media (max-width: 560px) {
     .nav-stack { display: none; }
-    .lang { margin-left: 4px; }
+    .left { gap: 10px; }
     .cta { margin-left: 4px; padding: 10px 12px; }
   }
   @media (max-width: 420px) {
