@@ -1,42 +1,50 @@
 ---
 // src/layouts/Base.astro
 // Plantilla común a todas las páginas: <head>, header, footer y estilos.
-// Cada página la usa así:  <Base title="..." description="..."> contenido </Base>
+// Cada página la usa así:  <Base lang="es" title="..." description="..."> contenido </Base>
 import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import FloatingBackground from '../components/FloatingBackground.astro';
+import { useTextos, rutaEquivalente } from '../i18n/ui.js';
 
 // Propiedades que recibe la plantilla (con valores por defecto)
 interface Props {
+  lang?: 'es' | 'en'; // idioma de la página
   title?: string;
   description?: string;
   home?: boolean; // true solo en la portada: fondo negro + íconos flotando
 }
-const {
-  title = 'José Barra · Analista de Datos y BI',
-  description = 'Portafolio de análisis de datos y business intelligence de José Barra: SQL, Power BI y Python.',
-  home = false,
-} = Astro.props;
+const { lang = 'es', title, description, home = false } = Astro.props;
+const t = useTextos(lang);
+const tituloFinal = title ?? t('meta.title');
+const descripcionFinal = description ?? t('meta.description');
 
-// URL canónica de la página actual (usa `site` de astro.config.mjs)
+// URL canónica de la página actual y sus versiones en cada idioma (para buscadores)
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const urlEs = new URL(rutaEquivalente(Astro.url.pathname, 'es'), Astro.site);
+const urlEn = new URL(rutaEquivalente(Astro.url.pathname, 'en'), Astro.site);
 ---
 <!doctype html>
-<html lang="es">
+<html lang={lang}>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{title}</title>
-  <meta name="description" content={description} />
+  <title>{tituloFinal}</title>
+  <meta name="description" content={descripcionFinal} />
   <link rel="canonical" href={canonical} />
+  <!-- Le indica a Google que existe la misma página en el otro idioma -->
+  <link rel="alternate" hreflang="es" href={urlEs} />
+  <link rel="alternate" hreflang="en" href={urlEn} />
+  <link rel="alternate" hreflang="x-default" href={urlEs} />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
   <!-- Vista previa al compartir el link (LinkedIn, WhatsApp, etc.) -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content={title} />
-  <meta property="og:description" content={description} />
+  <meta property="og:title" content={tituloFinal} />
+  <meta property="og:description" content={descripcionFinal} />
   <meta property="og:url" content={canonical} />
+  <meta property="og:locale" content={lang === 'en' ? 'en_US' : 'es_CL'} />
   <meta name="theme-color" content="#0B0F14" />
 
   <!-- Tipografías de Google Fonts -->
@@ -50,12 +58,12 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 <body class={home ? 'home' : undefined}>
   <!-- Fondo animado (solo en la portada) -->
   {home && <FloatingBackground />}
-  <a class="skip" href="#contenido">Saltar al contenido</a>
-  <Header />
+  <a class="skip" href="#contenido">{t('skip')}</a>
+  <Header lang={lang} />
   <main id="contenido">
     <slot />
   </main>
-  <Footer />
+  <Footer lang={lang} />
 
   <!-- Script de aparición suave de secciones (se carga en todas las páginas) -->
   <script>

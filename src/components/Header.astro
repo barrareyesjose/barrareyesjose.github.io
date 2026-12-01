@@ -1,24 +1,42 @@
 ---
 // src/components/Header.astro
-// Barra de navegación fija con barra de progreso de lectura.
-// Los enlaces usan rutas absolutas ("/#stack") para que funcionen
-// también desde las páginas de proyectos.
+// Barra de navegación fija con logo, enlaces, selector de idioma (ES/EN)
+// y barra de progreso de lectura.
 import LogoJB from './LogoJB.astro';
+import { useTextos, rutaEn, rutaEquivalente } from '../i18n/ui.js';
+
+interface Props {
+  lang: 'es' | 'en';
+}
+const { lang } = Astro.props;
+const t = useTextos(lang);
 const path = Astro.url.pathname;
-// Marca "Proyectos" como activo cuando estamos dentro de /proyectos/
-const enProyectos = path.startsWith('/proyectos');
+
+// Marca "Proyectos" como activo cuando estamos dentro de /proyectos/ (en cualquier idioma)
+const enProyectos = /^(\/en)?\/proyectos/.test(path);
+
+// Enlaces del botón de idioma: la MISMA página en español y en inglés
+const hrefEs = rutaEquivalente(path, 'es');
+const hrefEn = rutaEquivalente(path, 'en');
 ---
 <header class="site-header">
-  <nav class="container nav" aria-label="Principal">
-    <a href="/" class="brand" aria-label="José Barra, ir al inicio">
+  <nav class="container nav" aria-label={t('nav.aria')}>
+    <a href={rutaEn('/', lang)} class="brand" aria-label={t('nav.home')}>
       <!-- Logo JB (ver LogoJB.astro) -->
       <span class="brand-logo"><LogoJB height={26} /></span>
       <span class="brand-name">José Barra</span>
     </a>
     <div class="links">
-      <a href="/proyectos/" aria-current={enProyectos ? 'page' : undefined}>Proyectos</a>
-      <a href="/#stack">Stack</a>
-      <a href="/#contacto" class="btn btn-primary cta">Contacto</a>
+      <a href={rutaEn('/proyectos/', lang)} aria-current={enProyectos ? 'page' : undefined}>{t('nav.projects')}</a>
+      <a href={rutaEn('/#stack', lang)} class="nav-stack">{t('nav.stack')}</a>
+
+      <!-- Selector de idioma: el idioma actual queda resaltado -->
+      <div class="lang" role="group" aria-label={t('lang.aria')}>
+        <a href={hrefEs} lang="es" hreflang="es" aria-current={lang === 'es' ? 'true' : undefined} title="Español">ES</a>
+        <a href={hrefEn} lang="en" hreflang="en" aria-current={lang === 'en' ? 'true' : undefined} title="English">EN</a>
+      </div>
+
+      <a href={rutaEn('/#contacto', lang)} class="btn btn-primary cta">{t('nav.contact')}</a>
     </div>
   </nav>
   <!-- Barra de progreso: su ancho lo actualiza reveal.js según el scroll -->
@@ -33,23 +51,42 @@ const enProyectos = path.startsWith('/proyectos');
   }
   .nav { height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .brand {
-    display: flex; align-items: center; gap: 10px;
+    display: flex; align-items: center; gap: 12px;
     font-family: var(--font-display); font-weight: 700; font-size: 18px;
     color: var(--text); text-decoration: none;
   }
-  .brand { gap: 12px; }
   .brand-logo { display: flex; color: var(--text); }
   /* Línea vertical sutil que separa el logo del nombre */
   .brand-name { padding-left: 12px; border-left: 1px solid var(--line-strong); line-height: 1.2; white-space: nowrap; }
   .links { display: flex; align-items: center; gap: 4px; }
-  .links a:not(.cta) { color: var(--muted); text-decoration: none; font-size: 14px; padding: 12px; }
-  .links a:not(.cta):hover, .links a[aria-current='page'] { color: var(--text); }
+  .links > a:not(.cta) { color: var(--muted); text-decoration: none; font-size: 14px; padding: 12px; }
+  .links > a:not(.cta):hover, .links > a[aria-current='page'] { color: var(--text); }
   .cta { margin-left: 8px; padding: 10px 16px; font-size: 14px; }
+
+  /* Selector de idioma ES | EN (dos botones pegados, el activo resaltado) */
+  .lang {
+    display: flex; margin-left: 8px; padding: 3px;
+    border: 1px solid var(--line-strong); border-radius: 8px;
+  }
+  .lang a {
+    font-family: var(--font-mono); font-size: 12px; font-weight: 500; letter-spacing: .04em;
+    color: var(--muted); text-decoration: none;
+    padding: 7px 10px; border-radius: 5px; min-width: 36px; text-align: center;
+    transition: color .15s ease, background .15s ease;
+  }
+  .lang a:hover { color: var(--text); }
+  .lang a[aria-current='true'] { background: var(--surface-2); color: var(--accent); }
+
   .progress { height: 2px; background: var(--surface-2); }
   .progress-bar { height: 2px; width: 0; background: var(--accent); }
 
-  /* En pantallas angostas se oculta "Stack" para que quepa */
+  /* En pantallas angostas: se oculta "Stack" y el nombre, para que quepa el selector */
   @media (max-width: 560px) {
-    .links a[href='/#stack'] { display: none; }
+    .nav-stack { display: none; }
+    .lang { margin-left: 4px; }
+    .cta { margin-left: 4px; padding: 10px 12px; }
+  }
+  @media (max-width: 420px) {
+    .brand-name { display: none; }
   }
 </style>

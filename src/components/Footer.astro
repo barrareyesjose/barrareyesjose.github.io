@@ -1,12 +1,19 @@
 ---
 // src/components/Footer.astro
 // Pie de página común. El año se calcula al compilar el sitio.
+import { useTextos } from '../i18n/ui.js';
+
+interface Props {
+  lang: 'es' | 'en';
+}
+const { lang } = Astro.props;
+const t = useTextos(lang);
 const year = new Date().getFullYear();
 ---
 <footer class="site-footer">
   <div class="container inner">
     <span>© {year} José Barra</span>
-    <span>SELECT * FROM ideas WHERE útiles = TRUE;</span>
+    <span>{t('footer.query')}</span>
   </div>
 </footer>
 

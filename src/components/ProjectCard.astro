@@ -1,15 +1,19 @@
 ---
 // src/components/ProjectCard.astro
-// Tarjeta de proyecto. Se usa en la portada y en /proyectos/.
+// Tarjeta de proyecto. Se usa en la portada y en /proyectos/ (ambos idiomas).
 // Recibe una entrada de la colección "proyectos" (ver content.config.ts).
 import type { CollectionEntry } from 'astro:content';
+import { useTextos, rutaEn } from '../i18n/ui.js';
+import { slugProyecto } from '../i18n/proyectos.js';
 
 interface Props {
   proyecto: CollectionEntry<'proyectos'>;
+  lang: 'es' | 'en';
 }
-const { proyecto } = Astro.props;
+const { proyecto, lang } = Astro.props;
+const t = useTextos(lang);
 const { titulo, resumen, etiquetas, metricas, estado } = proyecto.data;
-const href = `/proyectos/${proyecto.id}/`;
+const href = rutaEn(`/proyectos/${slugProyecto(proyecto)}/`, lang);
 ---
 <article class="card">
   <div class="chips">
@@ -28,7 +32,7 @@ const href = `/proyectos/${proyecto.id}/`;
       ))}
     </dl>
   )}
-  <span class="more" aria-hidden="true">Ver caso de estudio →</span>
+  <span class="more" aria-hidden="true">{t('projects.card.more')}</span>
 </article>
 
 <style>
