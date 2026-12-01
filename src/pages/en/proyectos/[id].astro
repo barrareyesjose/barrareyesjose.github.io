@@ -1,0 +1,19 @@
+---
+// src/pages/en/proyectos/[id].astro → /en/proyectos/<proyecto>/  (detalle en inglés)
+// Astro crea una página por cada archivo .md de src/content/proyectos/en/,
+// usando el nombre del archivo como URL (ej.: inkatun.md → /en/proyectos/inkatun/).
+import ProjectDetail from '../../../components/vistas/ProjectDetail.astro';
+import { proyectosDe, slugProyecto } from '../../../i18n/proyectos.js';
+
+export async function getStaticPaths() {
+  const proyectos = await proyectosDe('en');
+  // Para cada proyecto también pasamos el siguiente (para el enlace del final)
+  return proyectos.map((proyecto, i) => ({
+    params: { id: slugProyecto(proyecto) },
+    props: { proyecto, siguiente: proyectos[(i + 1) % proyectos.length] },
+  }));
+}
+
+const { proyecto, siguiente } = Astro.props;
+---
+<ProjectDetail lang="en" proyecto={proyecto} siguiente={siguiente} />

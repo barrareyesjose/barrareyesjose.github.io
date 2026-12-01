@@ -1,0 +1,36 @@
+---
+// src/components/vistas/ProjectsList.astro
+// Listado de todos los proyectos de un idioma (se genera desde src/content/proyectos/<idioma>/).
+// La usan src/pages/proyectos/index.astro (es) y src/pages/en/proyectos/index.astro (en).
+import Base from '../../layouts/Base.astro';
+import ProjectCard from '../ProjectCard.astro';
+import { useTextos } from '../../i18n/ui.js';
+import { proyectosDe } from '../../i18n/proyectos.js';
+
+interface Props {
+  lang: 'es' | 'en';
+}
+const { lang } = Astro.props;
+const t = useTextos(lang);
+const proyectos = await proyectosDe(lang);
+---
+<Base lang={lang} title={t('list.metaTitle')} description={t('list.metaDescription')}>
+  <section class="container page">
+    <header class="head">
+      <div class="eyebrow">{t('list.eyebrow')}</div>
+      <h1>{t('list.title')}</h1>
+      <p>{t('list.text')}</p>
+    </header>
+    <div class="grid reveal">
+      {proyectos.map((p) => <ProjectCard proyecto={p} lang={lang} />)}
+    </div>
+  </section>
+</Base>
+
+<style>
+  .page { padding-top: 96px; padding-bottom: 120px; display: flex; flex-direction: column; gap: 48px; }
+  .head { display: flex; flex-direction: column; gap: 14px; max-width: 720px; }
+  h1 { font-size: clamp(40px, 5.5vw, 72px); line-height: 1.02; letter-spacing: -0.03em; }
+  .head p { margin: 0; font-size: 18px; line-height: 1.6; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 24px; }
+</style>
