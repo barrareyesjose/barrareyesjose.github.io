@@ -1,14 +1,9 @@
 ---
 titulo: Reporting + automation for IT Support
-resumen: Professional internship project developed at a higher education institution.
+resumen: Professional internship project developed at a higher education institution. Power BI reporting built from multiple data sources, and ISO 9001 indicators automated with Python.
 orden: 1
-estado: In progress
 etiquetas: [Power BI, Python, MySQL, SharePoint]
-metricas:
-  - valor: "100K"
-    etiqueta: tickets
-  - valor: "ISO 9001"
-    etiqueta: automated indicators
+metricas: []
 # repositorio: https://github.com/barrareyesjose/REPO-NAME   ← uncomment when you publish the code
 ---
 

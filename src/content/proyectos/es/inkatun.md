@@ -1,14 +1,9 @@
 ---
 titulo: Reportería + automatización para Soporte TIC
-resumen: Proyecto de práctica profesional desarrollado en una institución de educación superior.
+resumen: Proyecto de práctica profesional desarrollado en una institución de educación superior. Creación de reportería en Power BI a partir de distintas fuentes de datos, automatización de indicadores ISO 9001 mediante Python.
 orden: 1
-estado: En desarrollo
 etiquetas: [Power BI, Python, MySQL, SharePoint]
-metricas:
-  - valor: "100K"
-    etiqueta: tickets
-  - valor: "ISO 9001"
-    etiqueta: indicadores automatizados
+metricas: []
 # repositorio: https://github.com/barrareyesjose/NOMBRE-DEL-REPO   ← descomenta cuando subas el código
 ---
 
