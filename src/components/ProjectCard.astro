@@ -5,6 +5,7 @@
 import type { CollectionEntry } from 'astro:content';
 import { useTextos, rutaEn } from '../i18n/ui.js';
 import { slugProyecto } from '../i18n/proyectos.js';
+import { portadas } from '../data/portadas.js';
 
 interface Props {
   proyecto: CollectionEntry<'proyectos'>;
@@ -13,9 +14,17 @@ interface Props {
 const { proyecto, lang } = Astro.props;
 const t = useTextos(lang);
 const { titulo, resumen, etiquetas, metricas, estado } = proyecto.data;
-const href = rutaEn(`/proyectos/${slugProyecto(proyecto)}/`, lang);
+const slug = slugProyecto(proyecto);
+const href = rutaEn(`/proyectos/${slug}/`, lang);
+// Imagen de portada (opcional, ver src/data/portadas.js)
+const portada = portadas[slug];
 ---
-<article class="card">
+<article class={portada ? 'card con-portada' : 'card'}>
+  {portada && (
+    <div class="cover">
+      <img src={portada.src} alt={portada.alt[lang]} width="800" height="450" loading="lazy" decoding="async" />
+    </div>
+  )}
   <div class="chips">
     {etiquetas.map((e) => <span class="chip">{e}</span>)}
     {estado && <span class="chip estado">{estado}</span>}
@@ -43,6 +52,24 @@ const href = rutaEn(`/proyectos/${slugProyecto(proyecto)}/`, lang);
     transition: border-color .2s ease, transform .2s ease;
   }
   .card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+
+  /* Portada: ocupa todo el ancho superior de la tarjeta (anula el padding) */
+  .cover {
+    margin: -36px -36px 4px; overflow: hidden;
+    border-radius: 13px 13px 0 0; border-bottom: 1px solid var(--line);
+    aspect-ratio: 16 / 9; background: var(--surface-2);
+  }
+  .cover img {
+    display: block; width: 100%; height: 100%; object-fit: cover;
+    filter: saturate(.9) brightness(.92);
+    transition: transform .5s ease, filter .3s ease;
+  }
+  /* Al pasar el mouse por la tarjeta, la imagen se acerca levemente */
+  .card:hover .cover img { transform: scale(1.04); filter: saturate(1) brightness(1); }
+  @media (prefers-reduced-motion: reduce) {
+    .cover img { transition: none; }
+    .card:hover .cover img { transform: none; }
+  }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; }
   .estado { color: var(--accent-2); border-color: #4A3A1E; }
   h3 { font-size: 30px; letter-spacing: -0.01em; }
