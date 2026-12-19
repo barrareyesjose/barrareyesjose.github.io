@@ -1,16 +1,14 @@
 ---
 titulo: Reportería + automatización para Soporte TIC
-resumen: Reconstrucción profesional de un pipeline de business intelligence para una mesa de ayuda universitaria con ~70.000 tickets, más un análisis extendido con estadística y machine learning.
+resumen: Proyecto de práctica profesional desarrollado en una institución de educación superior.
 orden: 1
 estado: En desarrollo
-etiquetas: [SQL, MariaDB, Python, Power BI, Machine Learning]
+etiquetas: [Power BI, Python, MySQL, SharePoint]
 metricas:
-  - valor: "~70K"
-    etiqueta: tickets reales (2019–2026)
-  - valor: "0,733"
-    etiqueta: AUC del modelo predictivo
-  - valor: "3"
-    etiqueta: esquemas de base de datos
+  - valor: "100K"
+    etiqueta: tickets
+  - valor: "ISO 9001"
+    etiqueta: indicadores automatizados
 # repositorio: https://github.com/barrareyesjose/NOMBRE-DEL-REPO   ← descomenta cuando subas el código
 ---
 

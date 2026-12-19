@@ -1,16 +1,14 @@
 ---
 titulo: Reporting + automation for IT Support
-resumen: A professional rebuild of a business intelligence pipeline for a university help desk with ~70,000 tickets, plus an extended analysis using statistics and machine learning.
+resumen: Professional internship project developed at a higher education institution.
 orden: 1
 estado: In progress
-etiquetas: [SQL, MariaDB, Python, Power BI, Machine Learning]
+etiquetas: [Power BI, Python, MySQL, SharePoint]
 metricas:
-  - valor: "~70K"
-    etiqueta: real tickets (2019–2026)
-  - valor: "0.733"
-    etiqueta: predictive model AUC
-  - valor: "3"
-    etiqueta: database schemas
+  - valor: "100K"
+    etiqueta: tickets
+  - valor: "ISO 9001"
+    etiqueta: automated indicators
 # repositorio: https://github.com/barrareyesjose/REPO-NAME   ← uncomment when you publish the code
 ---
 
