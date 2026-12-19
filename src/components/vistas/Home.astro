@@ -17,8 +17,9 @@ interface Props {
 const { lang } = Astro.props;
 const t = useTextos(lang);
 
-// Proyectos del idioma, ordenados por el campo "orden"; en la portada se muestran 2
-const destacados = (await proyectosDe(lang)).slice(0, 2);
+// Todos los proyectos del idioma, ordenados por el campo "orden".
+// En la portada se muestran en un carrusel con scroll horizontal.
+const destacados = await proyectosDe(lang);
 
 // Íconos de los botones de contacto (un solo color: toman el color del texto del botón)
 const iconoGithub = svgLogo('simple-icons', 'github', undefined, 20);
@@ -56,12 +57,26 @@ const stack = [
 
   <!-- ===== Proyectos destacados ===== -->
   <section class="container section" id="proyectos">
-    <div class="section-head reveal">
-      <div class="eyebrow">{t('projects.eyebrow')}</div>
-      <h2 class="section-title">{t('projects.title')}</h2>
+    <div class="projects-head reveal">
+      <div class="section-head">
+        <div class="eyebrow">{t('projects.eyebrow')}</div>
+        <h2 class="section-title">{t('projects.title')}</h2>
+      </div>
+      <!-- Flechas para mover el carrusel (útiles con mouse; en celular se desliza con el dedo) -->
+      <div class="carousel-nav">
+        <button type="button" class="nav-btn" data-carousel-prev aria-label={t('projects.prev')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <button type="button" class="nav-btn" data-carousel-next aria-label={t('projects.next')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+      </div>
     </div>
-    <div class="grid-2 reveal">
-      {destacados.map((p) => <ProjectCard proyecto={p} lang={lang} />)}
+    <!-- Carrusel: todos los proyectos en una fila con scroll horizontal -->
+    <div class="carousel reveal" data-carousel tabindex="0" role="region" aria-label={t('projects.eyebrow')}>
+      {destacados.map((p) => (
+        <div class="slide"><ProjectCard proyecto={p} lang={lang} /></div>
+      ))}
     </div>
     <div class="reveal">
       <a href={rutaEn('/proyectos/', lang)} class="btn btn-ghost">{t('projects.all')}</a>
@@ -129,6 +144,31 @@ const stack = [
   </section>
 </Base>
 
+<script>
+  // Flechas del carrusel: avanzan/retroceden una tarjeta y se desactivan en los extremos.
+  const pista = document.querySelector<HTMLElement>('[data-carousel]');
+  const anterior = document.querySelector<HTMLButtonElement>('[data-carousel-prev]');
+  const siguiente = document.querySelector<HTMLButtonElement>('[data-carousel-next]');
+  if (pista && anterior && siguiente) {
+    const paso = () => {
+      const slide = pista.querySelector<HTMLElement>('.slide');
+      return slide ? slide.offsetWidth + 24 : pista.clientWidth;
+    };
+    const actualizar = () => {
+      const max = pista.scrollWidth - pista.clientWidth;
+      anterior.disabled = pista.scrollLeft <= 4;
+      siguiente.disabled = pista.scrollLeft >= max - 4;
+      // Si todas las tarjetas caben, se ocultan las flechas
+      anterior.parentElement!.hidden = max <= 4;
+    };
+    anterior.addEventListener('click', () => pista.scrollBy({ left: -paso() }));
+    siguiente.addEventListener('click', () => pista.scrollBy({ left: paso() }));
+    pista.addEventListener('scroll', actualizar, { passive: true });
+    window.addEventListener('resize', actualizar);
+    actualizar();
+  }
+</script>
+
 <style>
   .hero { padding-top: 120px; padding-bottom: 120px; display: flex; flex-wrap: wrap; gap: 56px; align-items: center; }
   .hero-text { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
@@ -162,7 +202,30 @@ const stack = [
 
   .section { padding-top: 120px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 40px; }
   .section-head { display: flex; flex-direction: column; gap: 12px; }
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 24px; }
+
+  /* ---- Carrusel de proyectos (scroll horizontal) ---- */
+  .projects-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+  .carousel-nav { display: flex; gap: 8px; }
+  .carousel-nav[hidden] { display: none; }
+  .nav-btn {
+    width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+    background: var(--bg); border: 1px solid var(--line-strong); color: var(--text);
+    transition: border-color .2s ease, color .2s ease, opacity .2s ease;
+  }
+  .nav-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .nav-btn:disabled { opacity: .35; cursor: default; }
+  .nav-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .carousel {
+    display: flex; gap: 24px;
+    overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+    padding: 6px 2px 18px; /* espacio para la sombra/hover y la barra de scroll */
+    scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+  }
+  .carousel:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 14px; }
+  /* Cada tarjeta: ~2 por pantalla en computador, casi el ancho completo en celular */
+  .slide { flex: 0 0 min(460px, 86%); scroll-snap-align: start; display: flex; }
+  .slide > :global(.card) { flex: 1; }
+  @media (prefers-reduced-motion: reduce) { .carousel { scroll-behavior: auto; } }
 
   .stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 16px; }
   .stack-item { border: 1px solid var(--line); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 10px; }

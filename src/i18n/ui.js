@@ -35,6 +35,8 @@ export const textos = {
     'projects.title': 'Datos reales, problemas reales.',
     'projects.all': 'Ver todos los proyectos →',
     'projects.card.more': 'Ver caso de estudio →',
+    'projects.prev': 'Proyecto anterior',
+    'projects.next': 'Proyecto siguiente',
 
     'stack.eyebrow': 'Stack',
     'stack.title': 'Herramientas con las que trabajo.',
@@ -86,6 +88,8 @@ export const textos = {
     'projects.title': 'Real data, real problems.',
     'projects.all': 'See all projects →',
     'projects.card.more': 'View case study →',
+    'projects.prev': 'Previous project',
+    'projects.next': 'Next project',
 
     'stack.eyebrow': 'Stack',
     'stack.title': 'Tools I work with.',
