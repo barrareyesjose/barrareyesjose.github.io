@@ -1,5 +1,5 @@
 ---
-titulo: Inkatún — BI para una mesa de ayuda universitaria
+titulo: Reportería + automatización para Soporte TIC
 resumen: Reconstrucción profesional de un pipeline de business intelligence para una mesa de ayuda universitaria con ~70.000 tickets, más un análisis extendido con estadística y machine learning.
 orden: 1
 estado: En desarrollo

@@ -1,5 +1,5 @@
 ---
-titulo: Inkatún — BI for a university help desk
+titulo: Reporting + automation for IT Support
 resumen: A professional rebuild of a business intelligence pipeline for a university help desk with ~70,000 tickets, plus an extended analysis using statistics and machine learning.
 orden: 1
 estado: In progress
