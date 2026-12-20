@@ -1,24 +1,77 @@
 ---
 // src/components/FloatingBackground.astro
-// Fondo animado: bases de datos, carpetas, nubes y gráficos de barras de trazo simple que flotan
-// hacia arriba, unidos por líneas finas cuando están cerca
-// (como un diagrama de flujo de datos).
+// Fondo animado: pequeños modelos de datos que flotan hacia arriba.
+// Cada modelo muestra un flujo coherente: fuentes de datos (bases de datos,
+// nubes, archivos...) → transformación o modelo → visualización final
+// (gráfico de líneas, KPI, torta, dashboard, barras).
 //
 // Cómo funciona:
-//  - Se generan ~30 íconos SVG con posiciones, tamaños y velocidades
-//    "aleatorias" pero fijas (usamos una semilla, así el sitio siempre se
-//    ve igual y no cambia entre compilaciones).
-//  - Hay 3 capas de profundidad: lejos (chicos, tenues, lentos),
-//    medio y cerca (grandes, más visibles, más rápidos). Eso da sensación
-//    de profundidad sin usar efectos costosos.
-//  - La animación es 100% CSS (sin JavaScript): el navegador la mueve con
-//    la GPU, así que no afecta el rendimiento del scroll.
-//  - Las líneas entre íconos cercanos se dibujan en un <canvas> con un script
-//    corto que lee dónde está cada ícono en cada cuadro. Se pausa si la
-//    pestaña no está visible.
-//  - Si la persona tiene activado "reducir movimiento" en su sistema,
-//    los íconos quedan quietos y las líneas se dibujan una sola vez.
+//  - Hay 5 modelos definidos abajo (nodos + conexiones). Se repiten en
+//    3 capas de profundidad: lejos (chicos, tenues, lentos), medio y cerca.
+//  - Las posiciones, velocidades y giros son "aleatorios" pero fijos
+//    (usamos una semilla), así el sitio siempre se ve igual.
+//  - La animación es 100% CSS: el navegador la mueve con la GPU.
+//  - Si la persona tiene activado "reducir movimiento", quedan quietos.
 
+// ---------- Íconos (dibujados en una caja de 24x24) ----------
+const iconos: Record<string, string> = {
+  db: '<ellipse cx="12" cy="6" rx="7.5" ry="2.6"/><path d="M4.5 6v12a7.5 2.6 0 0 0 15 0V6"/>',
+  cloud: '<path d="M7.6 18.2a4.1 4.1 0 0 1-.5-8.17 5.6 5.6 0 0 1 10.7-.5 4.35 4.35 0 0 1-.3 8.67z"/>',
+  sheet: '<rect x="4" y="4.5" width="16" height="15" rx="1"/><path d="M4 9.5h16M4 14.5h16M9.5 4.5v15M15 4.5v15"/>',
+  file: '<path d="M14 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3.5V8h4.5M8.5 12.5h7M8.5 15.5h7"/>',
+  server: '<rect x="4.5" y="4.5" width="15" height="6" rx="1"/><rect x="4.5" y="13.5" width="15" height="6" rx="1"/><path d="M11 7.5h5M11 16.5h5"/>',
+  api: '<path d="M8.5 7 4 12l4.5 5M15.5 7 20 12l-4.5 5M13.5 5l-3 14"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6"/>',
+  filter: '<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>',
+  sync: '<path d="M18.5 9A7 7 0 0 0 6 7.5L4.5 9M5.5 15A7 7 0 0 0 18 16.5l1.5-1.5"/><path d="M4.5 5v4h4M19.5 19v-4h-4"/>',
+  star: '<rect x="9.5" y="9.5" width="5" height="5" rx=".6"/><rect x="3" y="3" width="4" height="4" rx=".5"/><rect x="17" y="3" width="4" height="4" rx=".5"/><rect x="3" y="17" width="4" height="4" rx=".5"/><rect x="17" y="17" width="4" height="4" rx=".5"/><path d="M7 7l2.5 2.5M17 7l-2.5 2.5M7 17l2.5-2.5M17 17l-2.5-2.5"/>',
+  table: '<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 9h16M9 9v10"/>',
+  line: '<path d="M4.5 4.5v15h15"/><path d="M7.5 15l3.5-4 3 2.5 4.5-6"/>',
+  bars: '<path d="M4.5 4.5v15h15"/><path class="grueso" d="M8.5 16v-4.5M12.5 16v-8M16.5 16v-6"/>',
+  pie: '<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5V12l6.2 4.2"/>',
+  gauge: '<path d="M4.5 16a7.5 7.5 0 0 1 15 0"/><path d="M12 16l3.5-4.5"/><circle cx="12" cy="16" r="1"/>',
+  dashboard: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 8.5h17M7 16v-3M10 16v-5M13.5 12.5h4M13.5 15h3"/>',
+};
+
+// ---------- Modelos de datos ----------
+// Cada modelo: ancho y alto (en unidades), nodos [ícono, x, y] y conexiones [desde, hasta].
+type Modelo = { w: number; h: number; nodos: [string, number, number][]; enlaces: [number, number][] };
+const modelos: Modelo[] = [
+  // 1. Base de datos + nube → transformación (ETL) → gráfico de líneas
+  { w: 150, h: 90, nodos: [['db', 16, 22], ['cloud', 16, 68], ['gear', 75, 45], ['line', 134, 45]], enlaces: [[0, 2], [1, 2], [2, 3]] },
+  // 2. Excel + archivo + base de datos → modelo estrella → KPI medidor
+  { w: 200, h: 110, nodos: [['sheet', 16, 18], ['file', 16, 55], ['db', 16, 92], ['star', 92, 55], ['gauge', 184, 55]], enlaces: [[0, 3], [1, 3], [2, 3], [3, 4]] },
+  // 3. Nube + API → filtro → tabla → gráfico de torta
+  { w: 200, h: 90, nodos: [['cloud', 16, 22], ['api', 16, 68], ['filter', 75, 45], ['table', 130, 45], ['pie', 184, 45]], enlaces: [[0, 2], [1, 2], [2, 3], [3, 4]] },
+  // 4. Servidor + Excel → sincronización → data warehouse → dashboard
+  { w: 200, h: 90, nodos: [['server', 16, 22], ['sheet', 16, 68], ['sync', 75, 45], ['db', 130, 45], ['dashboard', 184, 45]], enlaces: [[0, 2], [1, 2], [2, 3], [3, 4]] },
+  // 5. Archivo + base de datos + nube → transformación → gráfico de barras
+  { w: 150, h: 110, nodos: [['file', 16, 18], ['db', 16, 55], ['cloud', 16, 92], ['gear', 75, 55], ['bars', 134, 55]], enlaces: [[0, 3], [1, 3], [2, 3], [3, 4]] },
+];
+
+// Convierte un modelo en el contenido de un <svg>: íconos + flechas entre ellos
+const TAM = 22; // tamaño de cada ícono (unidades)
+function dibujarModelo(m: Modelo) {
+  const flechas = m.enlaces.map(([a, b]) => {
+    const [, x1, y1] = m.nodos[a];
+    const [, x2, y2] = m.nodos[b];
+    const d = Math.hypot(x2 - x1, y2 - y1);
+    const ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+    const sx = x1 + ux * 15, sy = y1 + uy * 15; // parte desde el borde del ícono
+    const ex = x2 - ux * 15, ey = y2 - uy * 15; // termina antes del siguiente
+    // Punta de flecha
+    const px = -uy, py = ux;
+    const p1 = `${(ex - ux * 4 + px * 2.6).toFixed(1)} ${(ey - uy * 4 + py * 2.6).toFixed(1)}`;
+    const p2 = `${(ex - ux * 4 - px * 2.6).toFixed(1)} ${(ey - uy * 4 - py * 2.6).toFixed(1)}`;
+    return `<path class="enlace" d="M${sx.toFixed(1)} ${sy.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}M${p1}L${ex.toFixed(1)} ${ey.toFixed(1)}L${p2}"/>`;
+  });
+  const nodos = m.nodos.map(([tipo, x, y]) =>
+    `<g transform="translate(${x - TAM / 2} ${y - TAM / 2}) scale(${TAM / 24})">${iconos[tipo]}</g>`
+  );
+  return flechas.join('') + nodos.join('');
+}
+
+// ---------- Posiciones aleatorias (con semilla) ----------
 // Generador pseudo-aleatorio con semilla (algoritmo mulberry32)
 function crearAleatorio(semilla: number) {
   return function () {
@@ -32,158 +85,99 @@ function crearAleatorio(semilla: number) {
 const rnd = crearAleatorio(2026);
 const entre = (min: number, max: number) => min + (max - min) * rnd();
 
-// Tipos de ícono que pueden aparecer: base de datos, carpeta, nube y gráfico de barras
-const tipos = ['db', 'folder', 'cloud', 'chart'];
-
-// Capas de profundidad: [cantidad, tamaño mín, tamaño máx, opacidad, duración mín, duración máx]
+// Capas de profundidad: cantidad, escala (px por unidad), opacidad y duración (s)
 const capas = [
-  { n: 12, sMin: 22, sMax: 34, o: 0.13, dMin: 70, dMax: 95 },  // lejos
-  { n: 11, sMin: 40, sMax: 56, o: 0.2, dMin: 48, dMax: 65 }, // medio
-  { n: 7, sMin: 64, sMax: 88, o: 0.28, dMin: 32, dMax: 44 },  // cerca
+  { n: 6, k: 0.85, o: 0.16, dMin: 80, dMax: 100 }, // lejos
+  { n: 6, k: 1.15, o: 0.24, dMin: 56, dMax: 70 },  // medio
+  { n: 3, k: 1.5, o: 0.32, dMin: 40, dMax: 48 },   // cerca
 ];
 
-// Arma la lista de íconos con todas sus propiedades
+// Para que no se amontonen: cada modelo va en una "columna" distinta de la
+// pantalla y parte en un momento distinto de su recorrido.
+const columnas = 6;
+let cuenta = 0;
 const items = capas.flatMap((c) =>
   Array.from({ length: c.n }, () => {
-    const d = entre(c.dMin, c.dMax);   // segundos que tarda en cruzar la pantalla
-    const r0 = entre(-25, 25);         // rotación inicial
+    const i = cuenta++;
+    const m = modelos[i % modelos.length]; // se reparten los 5 modelos
+    const d = entre(c.dMin, c.dMax);
+    const columna = (i * 5) % columnas;     // 0..5, saltando para mezclar capas
+    const fase = (i * 0.618) % 1;           // reparte la altura de partida
+    const r0 = entre(-6, 6);
     return {
-      tipo: tipos[Math.floor(rnd() * tipos.length)],
-      x: entre(2, 96).toFixed(1),      // posición horizontal (% del ancho)
-      y: entre(5, 90).toFixed(1),      // posición fija si se reduce el movimiento
-      s: Math.round(entre(c.sMin, c.sMax)),
+      svg: dibujarModelo(m),
+      vb: `0 0 ${m.w} ${m.h}`,
+      w: Math.round(m.w * c.k),
+      h: Math.round(m.h * c.k),
+      x: (columna * (100 / columnas) + entre(-3, 6)).toFixed(1), // posición horizontal (% del ancho)
+      y: entre(5, 85).toFixed(1),        // posición fija si se reduce el movimiento
       o: c.o,
       d: d.toFixed(1),
-      delay: (-entre(0, d)).toFixed(1), // negativo: ya están repartidos al cargar
+      delay: (-fase * d).toFixed(1),     // negativo: ya están repartidos al cargar
       r0: r0.toFixed(1),
-      r1: (r0 + entre(-50, 50)).toFixed(1), // rotación final (giro suave)
-      sw: Math.round(entre(8, 34)),     // amplitud del vaivén lateral (px)
-      swd: entre(5, 11).toFixed(1),     // duración del vaivén (s)
+      r1: (r0 + entre(-6, 6)).toFixed(1),
+      sw: Math.round(entre(6, 20)),      // vaivén lateral (px)
+      swd: entre(6, 12).toFixed(1),
     };
   })
 );
 ---
 <div class="floating-bg" aria-hidden="true">
-  <!-- Líneas que conectan los íconos cercanos -->
-  <canvas class="links" data-links></canvas>
   {items.map((it) => (
     <div
       class="fl"
-      style={`--x:${it.x}%;--y:${it.y}%;--s:${it.s}px;--o:${it.o};--d:${it.d}s;--delay:${it.delay}s;--r0:${it.r0}deg;--r1:${it.r1}deg;--sw:${it.sw}px;--swd:${it.swd}s`}
+      style={`--x:${it.x}%;--y:${it.y}%;--w:${it.w}px;--h:${it.h}px;--o:${it.o};--d:${it.d}s;--delay:${it.delay}s;--r0:${it.r0}deg;--r1:${it.r1}deg;--sw:${it.sw}px;--swd:${it.swd}s`}
     >
       <div class="sway">
-        {it.tipo === 'db' && (
-          // Base de datos: cilindro simple
-          <svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="2.6" /><path d="M4.5 6v12a7.5 2.6 0 0 0 15 0V6" /></svg>
-        )}
-        {it.tipo === 'folder' && (
-          // Carpeta: rectángulo con pestaña
-          <svg viewBox="0 0 24 24"><path d="M4.2 7h15.6v11.6H4.2z" /><path d="M4.2 7 9.4 4.4 13.3 7" /></svg>
-        )}
-        {it.tipo === 'cloud' && (
-          // Nube: fuente de datos en la nube
-          <svg viewBox="0 0 24 24"><path d="M7.6 18.2a4.1 4.1 0 0 1-.5-8.17 5.6 5.6 0 0 1 10.7-.5 4.35 4.35 0 0 1-.3 8.67z" /></svg>
-        )}
-        {it.tipo === 'chart' && (
-          // Gráfico de barras: la visualización final de los datos
-          <svg viewBox="0 0 24 24"><path d="M4.5 4.5v15h15" /><path d="M8.5 16v-4.5M12.5 16v-8M16.5 16v-6" stroke-width="2.2" /></svg>
-        )}
+        <svg viewBox={it.vb} set:html={it.svg} />
       </div>
     </div>
   ))}
 </div>
 
-<script>
-  // Dibuja una línea entre cada par de íconos que estén cerca.
-  // Mientras más cerca, más visible la línea; los íconos más tenues (lejanos)
-  // generan líneas más tenues.
-  const lienzo = document.querySelector<HTMLCanvasElement>('[data-links]');
-  const ctx = lienzo?.getContext('2d');
-  if (lienzo && ctx) {
-    const iconos = [...document.querySelectorAll<HTMLElement>('.floating-bg .fl')];
-    const opacidad = iconos.map((el) => parseFloat(getComputedStyle(el).opacity) || 0.2);
-    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let ancho = 0, alto = 0, distMax = 220;
-
-    const ajustar = () => {
-      const dpr = Math.min(devicePixelRatio || 1, 2);
-      ancho = innerWidth; alto = innerHeight;
-      lienzo.width = ancho * dpr; lienzo.height = alto * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      distMax = Math.max(140, Math.min(240, ancho * 0.16)); // más corta en celular
-    };
-
-    const dibujar = () => {
-      ctx.clearRect(0, 0, ancho, alto);
-      const pos = iconos.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width * 0.42 };
-      });
-      ctx.lineWidth = 1;
-      for (let i = 0; i < pos.length; i++) {
-        for (let j = i + 1; j < pos.length; j++) {
-          const d = Math.hypot(pos[i].x - pos[j].x, pos[i].y - pos[j].y);
-          const hueco = pos[i].r + pos[j].r; // la línea parte desde el borde de cada ícono
-          if (d > distMax || d <= hueco + 6) continue;
-          const a = (1 - d / distMax) * Math.min(opacidad[i], opacidad[j]) * 2.4;
-          ctx.strokeStyle = `rgba(92, 200, 255, ${a.toFixed(3)})`;
-          const ux = (pos[j].x - pos[i].x) / d, uy = (pos[j].y - pos[i].y) / d;
-          ctx.beginPath();
-          ctx.moveTo(pos[i].x + ux * pos[i].r, pos[i].y + uy * pos[i].r);
-          ctx.lineTo(pos[j].x - ux * pos[j].r, pos[j].y - uy * pos[j].r);
-          ctx.stroke();
-        }
-      }
-    };
-
-    ajustar();
-    addEventListener('resize', () => { ajustar(); if (quieto) dibujar(); });
-    if (quieto) {
-      dibujar();
-    } else {
-      const cuadro = () => {
-        if (!document.hidden) dibujar();
-        requestAnimationFrame(cuadro);
-      };
-      requestAnimationFrame(cuadro);
-    }
-  }
-</script>
-
 <style>
-  /* Lienzo de las líneas: ocupa toda la pantalla, detrás de los íconos */
-  .links { position: absolute; inset: 0; width: 100%; height: 100%; }
-
   /* Capa fija detrás de todo el contenido */
   .floating-bg {
     position: fixed; inset: 0; z-index: 0;
     overflow: hidden; pointer-events: none; /* no interfiere con clics */
   }
 
-  /* Cada ícono sube desde abajo de la pantalla hasta salir por arriba */
+  /* Cada modelo sube desde abajo de la pantalla hasta salir por arriba */
   .fl {
     position: absolute; left: var(--x); top: 0;
-    width: var(--s); height: var(--s);
+    width: var(--w); height: var(--h);
     opacity: var(--o);
     animation: subir var(--d) linear var(--delay) infinite;
     will-change: transform;
   }
   @keyframes subir {
     from { transform: translate3d(0, 110vh, 0) rotate(var(--r0)); }
-    to   { transform: translate3d(0, -25vh, 0) rotate(var(--r1)); }
+    to   { transform: translate3d(0, -30vh, 0) rotate(var(--r1)); }
   }
 
-  /* Vaivén lateral suave (como si flotaran en el agua) */
+  /* En celular los modelos se achican para no saturar la pantalla */
+  @media (max-width: 600px) {
+    .fl { width: calc(var(--w) * .6); height: calc(var(--h) * .6); }
+  }
+
+  /* Vaivén lateral suave */
   .sway { width: 100%; height: 100%; animation: vaiven var(--swd) ease-in-out infinite alternate; }
   @keyframes vaiven {
     from { transform: translateX(calc(var(--sw) * -1)); }
     to   { transform: translateX(var(--sw)); }
   }
 
-  /* Íconos de trazo fino, todos en celeste */
-  svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+  /* Trazo fino celeste; el grosor no cambia con el tamaño del modelo */
+  svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  svg :global(*) {
+    fill: none; stroke: var(--accent); stroke-width: 1.2;
+    stroke-linecap: round; stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  svg :global(.grueso) { stroke-width: 2.2; }
+  svg :global(.enlace) { stroke-width: 1; opacity: .7; }
 
-  /* Movimiento reducido: íconos quietos, repartidos por la pantalla */
+  /* Movimiento reducido: modelos quietos, repartidos por la pantalla */
   @media (prefers-reduced-motion: reduce) {
     .fl { animation: none; top: var(--y); transform: rotate(var(--r0)); }
     .sway { animation: none; }
