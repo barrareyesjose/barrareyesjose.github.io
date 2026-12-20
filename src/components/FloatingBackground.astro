@@ -1,24 +1,14 @@
 ---
 // src/components/FloatingBackground.astro
-// Fondo animado: modelos de datos que flotan a la deriva por la pantalla.
-// Cada modelo es un flujo fijo, siempre unido por sus líneas:
-//   1. Base de datos + nube → transformación → gráfico de líneas
-//   2. Excel + archivo + base de datos → modelo estrella → KPI medidor
-//   3. Nube + API → filtro → tabla → gráfico de torta
-//   4. Servidor + Excel → sincronizar → base de datos → dashboard
-//   5. Archivo + base de datos + nube → transformación → gráfico de barras
+// Fondo animado: constelación de nodos. Puntos celestes que flotan lento por la
+// pantalla y se unen con líneas finas cuando están cerca, como una red de datos.
 //
 // Cómo funciona:
 //  - Todo se dibuja en un <canvas> con un script corto.
-//  - Cada ícono flota libre: avanza lento en una dirección al azar y rebota en
-//    los bordes de la pantalla.
-//  - Los íconos de un mismo modelo están unidos por sus líneas, como si fueran
-//    elásticos: se pueden estirar y acercar, pero el modelo no se desarma.
-//  - Cuando íconos de modelos distintos pasan cerca, se unen con una línea
-//    tenue (mientras más cerca, más visible) y se apartan suavemente, para que
-//    los modelos no se mezclen ni se amontonen.
-//  - Los 5 modelos se repiten en distintos tamaños: los chicos son más tenues
-//    y lentos, lo que da sensación de profundidad.
+//  - Cada punto avanza en una dirección al azar y rebota en los bordes.
+//  - Si dos puntos están cerca se dibuja una línea entre ellos: mientras más
+//    cerca, más visible.
+//  - La cantidad de puntos se ajusta al tamaño de la pantalla (menos en celular).
 //  - Se pausa si la pestaña no está visible. Con "reducir movimiento" activado
 //    se dibuja una sola vez, quieto.
 ---
@@ -27,76 +17,28 @@
 </div>
 
 <script>
-  // Íconos como trazos SVG en una caja de 24x24 (se dibujan con Path2D).
-  // "grueso" son las partes que van con línea más gruesa (barras del gráfico).
-  const ICONOS: Record<string, { trazo: string; grueso?: string }> = {
-    db: { trazo: 'M4.5 6a7.5 2.6 0 1 0 15 0a7.5 2.6 0 1 0-15 0M4.5 6v12a7.5 2.6 0 0 0 15 0V6' },
-    cloud: { trazo: 'M7.6 18.2a4.1 4.1 0 0 1-.5-8.17 5.6 5.6 0 0 1 10.7-.5 4.35 4.35 0 0 1-.3 8.67z' },
-    folder: { trazo: 'M4.2 7h15.6v11.6H4.2zM4.2 7 9.4 4.4 13.3 7' },
-    sheet: { trazo: 'M5 4.5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM4 9.5h16M4 14.5h16M9.5 4.5v15M15 4.5v15' },
-    file: { trazo: 'M14 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8zM14 3.5V8h4.5M8.5 12.5h7M8.5 15.5h7' },
-    server: { trazo: 'M5.5 4.5h13a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM5.5 13.5h13a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM11 7.5h5M11 16.5h5' },
-    api: { trazo: 'M8.5 7 4 12l4.5 5M15.5 7 20 12l-4.5 5M13.5 5l-3 14' },
-    gear: { trazo: 'M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6' },
-    filter: { trazo: 'M4 5h16l-6 7.5V19l-4-2v-4.5z' },
-    sync: { trazo: 'M18.5 9A7 7 0 0 0 6 7.5L4.5 9M5.5 15A7 7 0 0 0 18 16.5l1.5-1.5M4.5 5v4h4M19.5 19v-4h-4' },
-    star: { trazo: 'M9.5 9.5h5v5h-5zM3 3h4v4H3zM17 3h4v4h-4zM3 17h4v4H3zM17 17h4v4h-4zM7 7l2.5 2.5M17 7l-2.5 2.5M7 17l2.5-2.5M17 17l-2.5-2.5' },
-    table: { trazo: 'M4 5h16v14H4zM4 9h16M9 9v10' },
-    bars: { trazo: 'M4.5 4.5v15h15', grueso: 'M8.5 16v-4.5M12.5 16v-8M16.5 16v-6' },
-    line: { trazo: 'M4.5 4.5v15h15M7.5 15l3.5-4 3 2.5 4.5-6' },
-    pie: { trazo: 'M19.5 12a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M12 4.5V12l6.2 4.2' },
-    gauge: { trazo: 'M4.5 16a7.5 7.5 0 0 1 15 0M12 16l3.5-4.5M13 16a1 1 0 1 1-2 0a1 1 0 1 1 2 0' },
-    dashboard: { trazo: 'M3.5 4.5h17v15h-17zM3.5 8.5h17M7 16v-3M10 16v-5M13.5 12.5h4M13.5 15h3' },
-  };
-  const TIPOS = Object.keys(ICONOS);
-  const RUTAS = Object.fromEntries(
-    TIPOS.map((t) => [t, { trazo: new Path2D(ICONOS[t].trazo), grueso: ICONOS[t].grueso ? new Path2D(ICONOS[t].grueso) : null }])
-  );
-
-  // Modelos fijos: íconos y conexiones [desde, hasta] (en orden del flujo)
-  const MODELOS: { nodos: string[]; enlaces: [number, number][] }[] = [
-    { nodos: ['db', 'cloud', 'gear', 'line'], enlaces: [[0, 2], [1, 2], [2, 3]] },
-    { nodos: ['sheet', 'file', 'db', 'star', 'gauge'], enlaces: [[0, 3], [1, 3], [2, 3], [3, 4]] },
-    { nodos: ['cloud', 'api', 'filter', 'table', 'pie'], enlaces: [[0, 2], [1, 2], [2, 3], [3, 4]] },
-    { nodos: ['server', 'sheet', 'sync', 'db', 'dashboard'], enlaces: [[0, 2], [1, 2], [2, 3], [3, 4]] },
-    { nodos: ['file', 'db', 'cloud', 'gear', 'bars'], enlaces: [[0, 3], [1, 3], [2, 3], [3, 4]] },
-  ];
-
   const lienzo = document.querySelector<HTMLCanvasElement>('[data-fondo]');
   const ctx = lienzo?.getContext('2d');
   if (lienzo && ctx) {
     const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const COLOR = '92, 200, 255'; // celeste del sitio
-    let ancho = 0, alto = 0, distMax = 150;
+    let ancho = 0, alto = 0, distMax = 120;
 
-    // Cada ícono flota por su cuenta; "g" es el modelo al que pertenece
-    type Icono = { x: number; y: number; vx: number; vy: number; v0: number; t: string; s: number; o: number; g: number };
-    type Enlace = { a: number; b: number; largo: number };
-    let iconos: Icono[] = [];
-    let enlaces: Enlace[] = [];
+    type Punto = { x: number; y: number; vx: number; vy: number; r: number };
+    let puntos: Punto[] = [];
 
-    // Crea los modelos (los 5 repetidos; menos en celular)
+    // Crea los puntos según el tamaño de la pantalla
     const crear = () => {
-      const cantidad = Math.round(Math.min(15, Math.max(4, (ancho * alto) / 95000)));
-      iconos = []; enlaces = [];
-      for (let g = 0; g < cantidad; g++) {
-        const m = MODELOS[g % MODELOS.length];
-        const prof = Math.random();                       // 0 = lejos, 1 = cerca
-        const s = (ancho < 600 ? 13 : 20) + prof * (ancho < 600 ? 8 : 20);
-        const o = 0.22 + prof * 0.28;
-        const v0 = 6 + prof * 14;                         // px por segundo
-        const largo = s * (2.4 + Math.random() * 0.8);    // largo natural de sus líneas
-        const cx = Math.random() * ancho, cy = Math.random() * alto;
-        const base = iconos.length;
-        m.nodos.forEach((t) => {
-          const ang = Math.random() * Math.PI * 2;
-          iconos.push({
-            x: cx + (Math.random() - 0.5) * largo * 2, y: cy + (Math.random() - 0.5) * largo * 2,
-            vx: Math.cos(ang) * v0, vy: Math.sin(ang) * v0, v0, t, s, o, g,
-          });
-        });
-        m.enlaces.forEach(([a, b]) => enlaces.push({ a: base + a, b: base + b, largo }));
-      }
+      const cantidad = Math.round(Math.min(150, Math.max(35, (ancho * alto) / 10000)));
+      puntos = Array.from({ length: cantidad }, () => {
+        const ang = Math.random() * Math.PI * 2;
+        const vel = 6 + Math.random() * 10;   // px por segundo
+        return {
+          x: Math.random() * ancho, y: Math.random() * alto,
+          vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel,
+          r: 1 + Math.random() * 1.5,         // radio del punto
+        };
+      });
     };
 
     const ajustar = () => {
@@ -106,89 +48,46 @@
       lienzo.width = ancho * dpr; lienzo.height = alto * dpr;
       lienzo.style.width = ancho + 'px'; lienzo.style.height = alto + 'px';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      distMax = Math.max(110, Math.min(170, ancho * 0.11));
-      if (!iconos.length) crear();
-      else if (anterior.ancho) iconos.forEach((p) => { p.x *= ancho / anterior.ancho; p.y *= alto / anterior.alto; });
-    };
-
-    const dibujarIcono = (p: Icono) => {
-      const k = p.s / 24;
-      ctx.save();
-      ctx.translate(p.x - p.s / 2, p.y - p.s / 2);
-      ctx.scale(k, k);
-      ctx.strokeStyle = `rgba(${COLOR}, ${p.o.toFixed(3)})`;
-      ctx.lineWidth = 1.3 / k;
-      ctx.stroke(RUTAS[p.t].trazo);
-      if (RUTAS[p.t].grueso) { ctx.lineWidth = 2.4 / k; ctx.stroke(RUTAS[p.t].grueso!); }
-      ctx.restore();
-    };
-
-    // Línea entre dos íconos, desde el borde de cada uno
-    const linea = (a: Icono, b: Icono, alfa: number) => {
-      const d = Math.hypot(b.x - a.x, b.y - a.y);
-      const ra = a.s * 0.55, rb = b.s * 0.55;
-      if (d <= ra + rb) return;
-      const ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
-      ctx.strokeStyle = `rgba(${COLOR}, ${alfa.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.moveTo(a.x + ux * ra, a.y + uy * ra);
-      ctx.lineTo(b.x - ux * rb, b.y - uy * rb);
-      ctx.stroke();
+      distMax = Math.max(90, Math.min(140, ancho * 0.085));
+      if (!puntos.length) crear();
+      else if (anterior.ancho) puntos.forEach((p) => { p.x *= ancho / anterior.ancho; p.y *= alto / anterior.alto; });
     };
 
     const dibujar = () => {
       ctx.clearRect(0, 0, ancho, alto);
+      // Líneas entre puntos cercanos
       ctx.lineWidth = 1;
-      // Líneas de cada modelo (siempre visibles)
-      for (const e of enlaces) linea(iconos[e.a], iconos[e.b], iconos[e.a].o * 0.9);
-      // Líneas tenues entre íconos de modelos distintos que pasan cerca
-      for (let i = 0; i < iconos.length; i++)
-        for (let j = i + 1; j < iconos.length; j++) {
-          const a = iconos[i], b = iconos[j];
-          if (a.g === b.g) continue;
-          const d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d < distMax) linea(a, b, 0.6 * (1 - d / distMax) * Math.min(a.o, b.o));
+      for (let i = 0; i < puntos.length; i++) {
+        for (let j = i + 1; j < puntos.length; j++) {
+          const a = puntos[i], b = puntos[j];
+          const dx = a.x - b.x, dy = a.y - b.y;
+          if (Math.abs(dx) > distMax || Math.abs(dy) > distMax) continue;
+          const d = Math.hypot(dx, dy);
+          if (d > distMax) continue;
+          ctx.strokeStyle = `rgba(${COLOR}, ${(0.28 * (1 - d / distMax)).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
         }
-      iconos.forEach(dibujarIcono);
+      }
+      // Puntos
+      ctx.fillStyle = `rgba(${COLOR}, 0.6)`;
+      for (const p of puntos) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     };
 
-    // Mueve cada ícono, lo mantiene unido a su modelo y lo hace rebotar en los bordes
+    // Mueve cada punto y lo hace rebotar en los bordes
     const mover = (dt: number) => {
-      // Elásticos del modelo: si una línea se estira mucho, sus íconos se acercan;
-      // si se encoge mucho, se separan
-      for (const e of enlaces) {
-        const a = iconos[e.a], b = iconos[e.b];
-        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
-        let fuerza = 0;
-        if (d > e.largo * 1.25) fuerza = (d - e.largo * 1.25) * 0.9;
-        else if (d < e.largo * 0.75) fuerza = (d - e.largo * 0.75) * 0.9;
-        if (!fuerza) continue;
-        const fx = (dx / d) * fuerza * dt, fy = (dy / d) * fuerza * dt;
-        a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
-      }
-      // Los íconos se apartan suavemente si quedan muy juntos (sobre todo si
-      // son de modelos distintos), así nada se amontona
-      for (let i = 0; i < iconos.length; i++)
-        for (let j = i + 1; j < iconos.length; j++) {
-          const a = iconos[i], b = iconos[j];
-          const minimo = a.g === b.g ? (a.s + b.s) * 0.9 : distMax * 0.55;
-          const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
-          if (d >= minimo) continue;
-          const f = (minimo - d) * (a.g === b.g ? 1.2 : 0.35) * dt;
-          a.vx -= (dx / d) * f; a.vy -= (dy / d) * f;
-          b.vx += (dx / d) * f; b.vy += (dy / d) * f;
-        }
-      for (const p of iconos) {
-        // Cada ícono vuelve suavemente a su velocidad de crucero (flota lento)
-        const v = Math.hypot(p.vx, p.vy) || 1;
-        const ajuste = 1 + (p.v0 / v - 1) * Math.min(1, dt * 1.5);
-        p.vx *= ajuste; p.vy *= ajuste;
+      for (const p of puntos) {
         p.x += p.vx * dt; p.y += p.vy * dt;
-        const m = p.s / 2;
-        if (p.x < m) { p.x = m; p.vx = Math.abs(p.vx); }
-        if (p.x > ancho - m) { p.x = ancho - m; p.vx = -Math.abs(p.vx); }
-        if (p.y < m) { p.y = m; p.vy = Math.abs(p.vy); }
-        if (p.y > alto - m) { p.y = alto - m; p.vy = -Math.abs(p.vy); }
+        if (p.x < 0) { p.x = 0; p.vx = Math.abs(p.vx); }
+        if (p.x > ancho) { p.x = ancho; p.vx = -Math.abs(p.vx); }
+        if (p.y < 0) { p.y = 0; p.vy = Math.abs(p.vy); }
+        if (p.y > alto) { p.y = alto; p.vy = -Math.abs(p.vy); }
       }
     };
 
