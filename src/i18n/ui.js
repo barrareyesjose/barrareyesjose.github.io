@@ -46,7 +46,6 @@ export const textos = {
     'stack.excel': 'Análisis rápido, tablas dinámicas y reportes para el día a día.',
     'stack.automate': 'Automatización de flujos repetitivos para liberar tiempo de análisis.',
     'stack.sqlAlt': 'Base de datos SQL',
-    'stack.note': '→ En preparación: certificación Microsoft PL-300 (Power BI Data Analyst)',
 
     'contact.eyebrow': 'Contacto',
     'contact.title': '¿Tienes datos que necesitan contar algo?',
@@ -99,7 +98,6 @@ export const textos = {
     'stack.excel': 'Quick analysis, pivot tables and day-to-day reporting.',
     'stack.automate': 'Automating repetitive workflows to free up time for analysis.',
     'stack.sqlAlt': 'SQL database',
-    'stack.note': '→ In progress: Microsoft PL-300 certification (Power BI Data Analyst)',
 
     'contact.eyebrow': 'Contact',
     'contact.title': 'Got data that needs to tell a story?',
