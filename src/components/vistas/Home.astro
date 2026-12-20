@@ -217,15 +217,15 @@ const stack = [
     transition: border-color .2s ease, color .2s ease, opacity .2s ease;
   }
   .nav-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-  .nav-btn:disabled { opacity: .35; cursor: default; }
+  .nav-btn:disabled { color: #3A4552; border-color: var(--line); cursor: default; } /* atenuado sin transparencia: el fondo animado no se ve a través */
   .nav-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .carousel {
     /* Cuántas tarjetas completas caben a la vez: 1 en celular, 2 en tablet, 3 en computador */
     --cols: 1; --gap: 24px; --lado: clamp(24px, 4vw, 64px);
     display: flex; gap: var(--gap);
     overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
-    padding: 6px var(--lado) 18px; /* margen a los lados + espacio para el hover y la barra */
-    scroll-padding-inline: var(--lado);
+    margin-inline: var(--lado); /* margen a los lados (fuera del área que se desliza: nada asoma por los bordes) */
+    padding: 6px 0 18px; /* espacio para el hover y la barra de scroll */
     scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
   }
   @media (min-width: 760px) { .carousel { --cols: 2; } }
