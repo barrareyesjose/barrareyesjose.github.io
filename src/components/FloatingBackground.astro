@@ -1,7 +1,7 @@
 ---
 // src/components/FloatingBackground.astro
-// Fondo animado: bases de datos, nubes (fuentes en la nube), carpetas y
-// archivos que flotan hacia arriba, unidos por líneas finas cuando están cerca
+// Fondo animado: bases de datos, carpetas y nubes de trazo simple que flotan
+// hacia arriba, unidos por líneas finas cuando están cerca
 // (como un diagrama de flujo de datos).
 //
 // Cómo funciona:
@@ -32,8 +32,8 @@ function crearAleatorio(semilla: number) {
 const rnd = crearAleatorio(2026);
 const entre = (min: number, max: number) => min + (max - min) * rnd();
 
-// Tipos de ícono que pueden aparecer (los repetidos aparecen más seguido)
-const tipos = ['db', 'folder', 'file', 'sql', 'csv', 'db', 'folder', 'pbix', 'file', 'py', 'cloud', 'cloud-db', 'cloud-up', 'cloud', 'cloud-db', 'cloud-up'];
+// Tipos de ícono que pueden aparecer: base de datos, carpeta y nube
+const tipos = ['db', 'folder', 'cloud'];
 
 // Capas de profundidad: [cantidad, tamaño mín, tamaño máx, opacidad, duración mín, duración máx]
 const capas = [
@@ -59,50 +59,30 @@ const items = capas.flatMap((c) =>
       r1: (r0 + entre(-50, 50)).toFixed(1), // rotación final (giro suave)
       sw: Math.round(entre(8, 34)),     // amplitud del vaivén lateral (px)
       swd: entre(5, 11).toFixed(1),     // duración del vaivén (s)
-      acento: rnd() < 0.55,             // celeste o gris
     };
   })
 );
-
-// Etiqueta que se dibuja dentro de los íconos de archivo con tipo
-const etiquetas: Record<string, string> = { sql: 'SQL', csv: 'CSV', pbix: 'PBIX', py: '.PY' };
 ---
 <div class="floating-bg" aria-hidden="true">
   <!-- Líneas que conectan los íconos cercanos -->
   <canvas class="links" data-links></canvas>
   {items.map((it) => (
     <div
-      class:list={['fl', it.acento ? 'is-accent' : 'is-muted']}
+      class="fl"
       style={`--x:${it.x}%;--y:${it.y}%;--s:${it.s}px;--o:${it.o};--d:${it.d}s;--delay:${it.delay}s;--r0:${it.r0}deg;--r1:${it.r1}deg;--sw:${it.sw}px;--swd:${it.swd}s`}
     >
       <div class="sway">
         {it.tipo === 'db' && (
-          // Base de datos: cilindro de 3 niveles
-          <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></svg>
+          // Base de datos: cilindro simple
+          <svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="2.6" /><path d="M4.5 6v12a7.5 2.6 0 0 0 15 0V6" /></svg>
+        )}
+        {it.tipo === 'folder' && (
+          // Carpeta: rectángulo con pestaña
+          <svg viewBox="0 0 24 24"><path d="M4.2 7h15.6v11.6H4.2z" /><path d="M4.2 7 9.4 4.4 13.3 7" /></svg>
         )}
         {it.tipo === 'cloud' && (
           // Nube: fuente de datos en la nube
-          <svg viewBox="0 0 24 24"><path d="M17.5 19H8.5a5 5 0 1 1 1.2-9.86A6 6 0 0 1 21 11.6 3.8 3.8 0 0 1 17.5 19z" /></svg>
-        )}
-        {it.tipo === 'cloud-db' && (
-          // Nube con una base de datos dentro (base de datos en la nube)
-          <svg viewBox="0 0 24 24"><path d="M17.5 19H8.5a5 5 0 1 1 1.2-9.86A6 6 0 0 1 21 11.6 3.8 3.8 0 0 1 17.5 19z" /><ellipse cx="13" cy="12.4" rx="2.8" ry="1" /><path d="M10.2 12.4v2.6c0 .55 1.25 1 2.8 1s2.8-.45 2.8-1v-2.6" /></svg>
-        )}
-        {it.tipo === 'cloud-up' && (
-          // Nube con flecha: datos que se cargan / sincronizan
-          <svg viewBox="0 0 24 24"><path d="M17.5 19H8.5a5 5 0 1 1 1.2-9.86A6 6 0 0 1 21 11.6 3.8 3.8 0 0 1 17.5 19z" /><path d="M13 16.5v-5M10.8 13.6 13 11.4l2.2 2.2" /></svg>
-        )}
-        {it.tipo === 'folder' && (
-          // Carpeta
-          <svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" /><path d="M3 10h18" /></svg>
-        )}
-        {it.tipo === 'file' && (
-          // Archivo genérico con líneas de texto
-          <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M8.5 13h7M8.5 16.5h5" /></svg>
-        )}
-        {etiquetas[it.tipo] && (
-          // Archivo con su extensión escrita (SQL, CSV, PBIX, .PY)
-          <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><text x="12" y="17.2" text-anchor="middle">{etiquetas[it.tipo]}</text></svg>
+          <svg viewBox="0 0 24 24"><path d="M7.6 18.2a4.1 4.1 0 0 1-.5-8.17 5.6 5.6 0 0 1 10.7-.5 4.35 4.35 0 0 1-.3 8.67z" /></svg>
         )}
       </div>
     </div>
@@ -196,10 +176,8 @@ const etiquetas: Record<string, string> = { sql: 'SQL', csv: 'CSV', pbix: 'PBIX'
     to   { transform: translateX(var(--sw)); }
   }
 
-  svg { width: 100%; height: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-  svg text { fill: currentColor; stroke: none; font-family: var(--font-mono); font-size: 4.4px; font-weight: 500; }
-  .is-accent { color: var(--accent); }
-  .is-muted { color: #8796A5; }
+  /* Íconos de trazo fino, todos en celeste */
+  svg { width: 100%; height: 100%; display: block; fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
 
   /* Movimiento reducido: íconos quietos, repartidos por la pantalla */
   @media (prefers-reduced-motion: reduce) {
