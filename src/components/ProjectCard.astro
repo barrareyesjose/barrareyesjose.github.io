@@ -6,6 +6,7 @@ import type { CollectionEntry } from 'astro:content';
 import { useTextos, rutaEn } from '../i18n/ui.js';
 import { slugProyecto } from '../i18n/proyectos.js';
 import { portadas } from '../data/portadas.js';
+import { portadasUnsplash } from '../data/portadas-unsplash.js';
 
 interface Props {
   proyecto: CollectionEntry<'proyectos'>;
@@ -16,8 +17,8 @@ const t = useTextos(lang);
 const { titulo, resumen, etiquetas, metricas, estado } = proyecto.data;
 const slug = slugProyecto(proyecto);
 const href = rutaEn(`/proyectos/${slug}/`, lang);
-// Imagen de portada (opcional, ver src/data/portadas.js)
-const portada = portadas[slug];
+// Imagen de portada (opcional, ver src/data/portadas.js y portadas-unsplash.js)
+const portada = portadas[slug] ?? portadasUnsplash[slug];
 ---
 <article class={portada ? 'card con-portada' : 'card'}>
   {portada && (
