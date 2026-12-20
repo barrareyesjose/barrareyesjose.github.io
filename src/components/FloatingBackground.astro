@@ -1,19 +1,21 @@
 ---
 // src/components/FloatingBackground.astro
-// Fondo animado: íconos de datos que flotan a la deriva por la pantalla y se
-// unen con líneas finas cuando pasan cerca unos de otros.
-//
-// Íconos: fuentes (base de datos, nube, Excel, archivo, servidor, API),
-// transformación (engranaje, filtro, sincronizar, carpeta), modelo (estrella,
-// tabla) y visualización (barras, líneas, torta, KPI, dashboard).
+// Fondo animado: modelos de datos que flotan a la deriva por la pantalla.
+// Cada modelo es un flujo fijo, siempre unido por sus líneas:
+//   1. Base de datos + nube → transformación → gráfico de líneas
+//   2. Excel + archivo + base de datos → modelo estrella → KPI medidor
+//   3. Nube + API → filtro → tabla → gráfico de torta
+//   4. Servidor + Excel → sincronizar → base de datos → dashboard
+//   5. Archivo + base de datos + nube → transformación → gráfico de barras
 //
 // Cómo funciona:
 //  - Todo se dibuja en un <canvas> con un script corto.
-//  - Cada ícono avanza lento en una dirección al azar y rebota en los bordes.
-//  - Si dos íconos están cerca, se dibuja una línea entre ellos: mientras más
-//    cerca, más visible.
-//  - Hay íconos de distintos tamaños: los chicos son más tenues y lentos, lo
-//    que da sensación de profundidad.
+//  - Cada modelo avanza lento en una dirección al azar y rebota en los bordes;
+//    sus íconos se mecen un poco, así las líneas se estiran y se mueven.
+//  - Los modelos no se enciman: si dos se topan, rebotan entre sí. Cuando
+//    pasan cerca, se unen con una línea tenue entre sus íconos más próximos.
+//  - Los 5 modelos se repiten en distintos tamaños: los chicos son más tenues
+//    y lentos, lo que da sensación de profundidad.
 //  - Se pausa si la pestaña no está visible. Con "reducir movimiento" activado
 //    se dibuja una sola vez, quieto.
 ---
@@ -48,33 +50,71 @@
     TIPOS.map((t) => [t, { trazo: new Path2D(ICONOS[t].trazo), grueso: ICONOS[t].grueso ? new Path2D(ICONOS[t].grueso) : null }])
   );
 
+  // Modelos fijos: íconos y conexiones [desde, hasta] (en orden del flujo)
+  const MODELOS: { nodos: string[]; enlaces: [number, number][] }[] = [
+    { nodos: ['db', 'cloud', 'gear', 'line'], enlaces: [[0, 2], [1, 2], [2, 3]] },
+    { nodos: ['sheet', 'file', 'db', 'star', 'gauge'], enlaces: [[0, 3], [1, 3], [2, 3], [3, 4]] },
+    { nodos: ['cloud', 'api', 'filter', 'table', 'pie'], enlaces: [[0, 2], [1, 2], [2, 3], [3, 4]] },
+    { nodos: ['server', 'sheet', 'sync', 'db', 'dashboard'], enlaces: [[0, 2], [1, 2], [2, 3], [3, 4]] },
+    { nodos: ['file', 'db', 'cloud', 'gear', 'bars'], enlaces: [[0, 3], [1, 3], [2, 3], [3, 4]] },
+  ];
+
   const lienzo = document.querySelector<HTMLCanvasElement>('[data-fondo]');
   const ctx = lienzo?.getContext('2d');
   if (lienzo && ctx) {
     const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const COLOR = '92, 200, 255'; // celeste del sitio
-    let ancho = 0, alto = 0, distMax = 150;
+    let ancho = 0, alto = 0, distMax = 150, tiempo = 0;
 
-    type Icono = { x: number; y: number; vx: number; vy: number; t: string; s: number; o: number };
-    let iconos: Icono[] = [];
+    type Nodo = { t: string; dx: number; dy: number; fase: number; amp: number; x: number; y: number };
+    type Grupo = { x: number; y: number; vx: number; vy: number; s: number; o: number; radio: number; nodos: Nodo[]; enlaces: [number, number][] };
+    let grupos: Grupo[] = [];
 
-    // Crea los íconos (más en pantallas grandes, menos en celular)
-    const crear = () => {
-      const cantidad = Math.round(Math.min(46, Math.max(12, (ancho * alto) / 36000)));
-      iconos = Array.from({ length: cantidad }, (_, i) => {
-        const prof = Math.random();                 // 0 = lejos, 1 = cerca
-        const vel = 6 + prof * 14;                  // px por segundo
-        const ang = Math.random() * Math.PI * 2;
+    // Ubica los íconos de un modelo: el flujo avanza en una dirección al azar
+    // y los íconos de un mismo paso quedan uno al lado del otro, algo desordenados
+    const armar = (m: (typeof MODELOS)[number], s: number): Nodo[] => {
+      const nivel = m.nodos.map(() => 0);
+      for (let k = 0; k < m.nodos.length; k++) for (const [a, b] of m.enlaces) nivel[b] = Math.max(nivel[b], nivel[a] + 1);
+      const ang = Math.random() * Math.PI * 2, ux = Math.cos(ang), uy = Math.sin(ang);
+      const paso = s * (2.6 + Math.random() * 0.8);
+      const puestos = m.nodos.map((_, i) => {
+        const mismos = nivel.filter((v) => v === nivel[i]).length;
+        const orden = nivel.slice(0, i).filter((v) => v === nivel[i]).length;
+        const lado = (orden - (mismos - 1) / 2) * s * (1.7 + Math.random() * 0.6);
         return {
-          x: Math.random() * ancho,
-          y: Math.random() * alto,
-          vx: Math.cos(ang) * vel,
-          vy: Math.sin(ang) * vel,
-          t: TIPOS[i % TIPOS.length],               // se reparten todos los tipos
-          s: 20 + prof * 26,                        // tamaño (px)
-          o: 0.22 + prof * 0.28,                    // opacidad
+          x: ux * nivel[i] * paso - uy * lado + (Math.random() - 0.5) * s * 0.8,
+          y: uy * nivel[i] * paso + ux * lado + (Math.random() - 0.5) * s * 0.8,
         };
       });
+      const cx = puestos.reduce((t, p) => t + p.x, 0) / puestos.length;
+      const cy = puestos.reduce((t, p) => t + p.y, 0) / puestos.length;
+      return m.nodos.map((t, i) => ({
+        t, dx: puestos[i].x - cx, dy: puestos[i].y - cy,
+        fase: Math.random() * Math.PI * 2, amp: 2 + Math.random() * 5, x: 0, y: 0,
+      }));
+    };
+
+    // Crea los modelos (los 5 repetidos; menos en celular)
+    const crear = () => {
+      const cantidad = Math.round(Math.min(15, Math.max(4, (ancho * alto) / 95000)));
+      grupos = [];
+      for (let i = 0; i < cantidad; i++) {
+        const m = MODELOS[i % MODELOS.length];
+        const prof = Math.random();                     // 0 = lejos, 1 = cerca
+        const s = (ancho < 600 ? 13 : 20) + prof * (ancho < 600 ? 8 : 20);
+        const nodos = armar(m, s);
+        const radio = Math.max(...nodos.map((n) => Math.hypot(n.dx, n.dy))) + s;
+        const vel = 6 + prof * 12;                      // px por segundo
+        const ang = Math.random() * Math.PI * 2;
+        // Busca un lugar libre para que los modelos no partan encimados
+        let x = 0, y = 0;
+        for (let intento = 0; intento < 30; intento++) {
+          x = radio + Math.random() * Math.max(1, ancho - 2 * radio);
+          y = radio + Math.random() * Math.max(1, alto - 2 * radio);
+          if (grupos.every((g) => Math.hypot(g.x - x, g.y - y) > g.radio + radio)) break;
+        }
+        grupos.push({ x, y, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, s, o: 0.22 + prof * 0.28, radio, nodos, enlaces: m.enlaces });
+      }
     };
 
     const ajustar = () => {
@@ -85,53 +125,87 @@
       lienzo.style.width = ancho + 'px'; lienzo.style.height = alto + 'px';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       distMax = Math.max(110, Math.min(170, ancho * 0.11));
-      if (!iconos.length) crear();
-      else if (anterior.ancho) iconos.forEach((p) => { p.x *= ancho / anterior.ancho; p.y *= alto / anterior.alto; });
+      if (!grupos.length) crear();
+      else if (anterior.ancho) grupos.forEach((g) => { g.x *= ancho / anterior.ancho; g.y *= alto / anterior.alto; });
     };
 
-    const dibujarIcono = (p: Icono) => {
-      const k = p.s / 24;
+    const dibujarIcono = (t: string, x: number, y: number, s: number, o: number) => {
+      const k = s / 24;
       ctx.save();
-      ctx.translate(p.x - p.s / 2, p.y - p.s / 2);
+      ctx.translate(x - s / 2, y - s / 2);
       ctx.scale(k, k);
-      ctx.strokeStyle = `rgba(${COLOR}, ${p.o.toFixed(3)})`;
+      ctx.strokeStyle = `rgba(${COLOR}, ${o.toFixed(3)})`;
       ctx.lineWidth = 1.3 / k;
-      ctx.stroke(RUTAS[p.t].trazo);
-      if (RUTAS[p.t].grueso) { ctx.lineWidth = 2.4 / k; ctx.stroke(RUTAS[p.t].grueso!); }
+      ctx.stroke(RUTAS[t].trazo);
+      if (RUTAS[t].grueso) { ctx.lineWidth = 2.4 / k; ctx.stroke(RUTAS[t].grueso!); }
       ctx.restore();
+    };
+
+    // Línea entre dos íconos, desde el borde de cada uno
+    const linea = (ax: number, ay: number, bx: number, by: number, r: number, alfa: number) => {
+      const d = Math.hypot(bx - ax, by - ay);
+      if (d <= 2 * r) return;
+      const ux = (bx - ax) / d, uy = (by - ay) / d;
+      ctx.strokeStyle = `rgba(${COLOR}, ${alfa.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(ax + ux * r, ay + uy * r);
+      ctx.lineTo(bx - ux * r, by - uy * r);
+      ctx.stroke();
     };
 
     const dibujar = () => {
       ctx.clearRect(0, 0, ancho, alto);
       ctx.lineWidth = 1;
-      // Líneas entre íconos cercanos (parten desde el borde de cada ícono)
-      for (let i = 0; i < iconos.length; i++) {
-        for (let j = i + 1; j < iconos.length; j++) {
-          const a = iconos[i], b = iconos[j];
-          const d = Math.hypot(a.x - b.x, a.y - b.y);
-          const ra = a.s * 0.55, rb = b.s * 0.55;
-          if (d > distMax || d <= ra + rb) continue;
-          const alfa = 0.7 * (1 - d / distMax) * Math.min(a.o, b.o);
-          const ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
-          ctx.strokeStyle = `rgba(${COLOR}, ${alfa.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.moveTo(a.x + ux * ra, a.y + uy * ra);
-          ctx.lineTo(b.x - ux * rb, b.y - uy * rb);
-          ctx.stroke();
-        }
+      // Posición actual de cada ícono (anclaje del modelo + su pequeño vaivén)
+      for (const g of grupos) for (const n of g.nodos) {
+        n.x = g.x + n.dx + Math.sin(tiempo * 0.6 + n.fase) * n.amp;
+        n.y = g.y + n.dy + Math.cos(tiempo * 0.5 + n.fase * 1.3) * n.amp;
       }
-      iconos.forEach(dibujarIcono);
+      // Conexiones fijas de cada modelo
+      for (const g of grupos)
+        for (const [a, b] of g.enlaces)
+          linea(g.nodos[a].x, g.nodos[a].y, g.nodos[b].x, g.nodos[b].y, g.s * 0.55, g.o * 0.9);
+      // Línea tenue entre dos modelos que pasan cerca (solo sus íconos más próximos)
+      for (let i = 0; i < grupos.length; i++)
+        for (let j = i + 1; j < grupos.length; j++) {
+          const A = grupos[i], B = grupos[j];
+          if (Math.hypot(A.x - B.x, A.y - B.y) > A.radio + B.radio + distMax) continue;
+          let mejor = Infinity, p0 = A.nodos[0], q0 = B.nodos[0];
+          for (const p of A.nodos) for (const q of B.nodos) {
+            const d = Math.hypot(p.x - q.x, p.y - q.y);
+            if (d < mejor) { mejor = d; p0 = p; q0 = q; }
+          }
+          if (mejor < distMax) linea(p0.x, p0.y, q0.x, q0.y, Math.max(A.s, B.s) * 0.55, 0.6 * (1 - mejor / distMax) * Math.min(A.o, B.o));
+        }
+      for (const g of grupos) for (const n of g.nodos) dibujarIcono(n.t, n.x, n.y, g.s, g.o);
     };
 
-    // Mueve cada ícono y lo hace rebotar en los bordes
+    // Mueve cada modelo y lo hace rebotar en los bordes y en los otros modelos
     const mover = (dt: number) => {
-      for (const p of iconos) {
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        const m = p.s / 2;
-        if (p.x < m) { p.x = m; p.vx = Math.abs(p.vx); }
-        if (p.x > ancho - m) { p.x = ancho - m; p.vx = -Math.abs(p.vx); }
-        if (p.y < m) { p.y = m; p.vy = Math.abs(p.vy); }
-        if (p.y > alto - m) { p.y = alto - m; p.vy = -Math.abs(p.vy); }
+      tiempo += dt;
+      for (let i = 0; i < grupos.length; i++)
+        for (let j = i + 1; j < grupos.length; j++) {
+          const A = grupos[i], B = grupos[j];
+          const dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy) || 1;
+          const minimo = (A.radio + B.radio) * 0.8;
+          if (d >= minimo) continue;
+          const nx = dx / d, ny = dy / d;
+          const va = A.vx * nx + A.vy * ny, vb = B.vx * nx + B.vy * ny;
+          if (va - vb > 0) { // se están acercando: intercambian su velocidad en esa dirección
+            A.vx += (vb - va) * nx; A.vy += (vb - va) * ny;
+            B.vx += (va - vb) * nx; B.vy += (va - vb) * ny;
+          }
+          // Empujón suave para separarlos si quedaron encimados
+          const empuje = Math.min(1, (minimo - d) / minimo) * 20 * dt;
+          A.x -= nx * empuje; A.y -= ny * empuje; B.x += nx * empuje; B.y += ny * empuje;
+        }
+      for (const g of grupos) {
+        g.x += g.vx * dt; g.y += g.vy * dt;
+        const m = Math.min(g.radio, ancho / 2, alto / 2);
+        if (g.x < m) { g.x = m; g.vx = Math.abs(g.vx); }
+        if (g.x > ancho - m) { g.x = ancho - m; g.vx = -Math.abs(g.vx); }
+        if (g.y < m) { g.y = m; g.vy = Math.abs(g.vy); }
+        if (g.y > alto - m) { g.y = alto - m; g.vy = -Math.abs(g.vy); }
       }
     };
 
