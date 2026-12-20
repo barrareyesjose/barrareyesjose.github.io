@@ -26,7 +26,7 @@ export const textos = {
 
     'hero.eyebrow': 'Analista de datos · Business intelligence',
     'hero.title': 'Convierto bases de datos en decisiones.',
-    'hero.text': 'Ingeniero Civil Industrial mención Informática (Universidad de La Frontera). Trabajo con SQL, Power BI y Python para pasar de datos crudos a modelos limpios, KPIs claros e insights que se pueden usar.',
+    'hero.text': 'Ingeniero Civil Industrial Mención Informática de la Universidad de la Frontera. Combino lo mejor de dos mundos: la mirada de negocio y la informática. Mi trabajo es transformar datos en información clara y útil, que apoye una mejor toma de decisiones e impulse la mejora continua de los procesos.',
     'hero.cta': 'Ver proyectos',
     'hero.contact': 'Contacto',
     'hero.photoAlt': 'José Barra presentando un proyecto frente a una audiencia',
@@ -78,7 +78,7 @@ export const textos = {
 
     'hero.eyebrow': 'Data analyst · Business intelligence',
     'hero.title': 'I turn databases into decisions.',
-    'hero.text': 'Industrial Engineer with a specialization in Computer Science (Universidad de La Frontera, Chile). I work with SQL, Power BI and Python to go from raw data to clean models, clear KPIs and insights people can actually use.',
+    'hero.text': 'Industrial Engineer with a specialization in Computer Science from Universidad de La Frontera, Chile. I combine the best of two worlds: a business mindset and computer science. My work is turning data into clear, useful information that supports better decision-making and drives continuous improvement.',
     'hero.cta': 'View projects',
     'hero.contact': 'Contact',
     'hero.photoAlt': 'José Barra presenting a project to an audience',
