@@ -1,17 +1,19 @@
 ---
 // src/components/FloatingBackground.astro
-// Fondo animado: pequeños modelos de datos que flotan hacia arriba.
-// Cada modelo muestra un flujo coherente: fuentes de datos (bases de datos,
+// Fondo animado: pequeños modelos de datos que flotan hacia arriba de forma
+// libre. Cada modelo es un flujo coherente: fuentes de datos (bases de datos,
 // nubes, archivos...) → transformación o modelo → visualización final
 // (gráfico de líneas, KPI, torta, dashboard, barras).
 //
 // Cómo funciona:
-//  - Hay 5 modelos definidos abajo (nodos + conexiones). Se repiten en
-//    3 capas de profundidad: lejos (chicos, tenues, lentos), medio y cerca.
-//  - Las posiciones, velocidades y giros son "aleatorios" pero fijos
-//    (usamos una semilla), así el sitio siempre se ve igual.
-//  - La animación es 100% CSS: el navegador la mueve con la GPU.
-//  - Si la persona tiene activado "reducir movimiento", quedan quietos.
+//  - Hay 5 modelos (nodos + conexiones) que se repiten en 3 capas de
+//    profundidad: lejos (chicos, tenues, lentos), medio y cerca.
+//  - Cada modelo sube por la pantalla y, dentro de él, cada ícono se mece por
+//    su cuenta. Las conexiones se dibujan en un <canvas> siguiendo a los
+//    íconos, así se estiran y se mueven.
+//  - Las posiciones son "aleatorias" pero fijas (usamos una semilla), así el
+//    sitio siempre se ve igual.
+//  - Si la persona tiene activado "reducir movimiento", todo queda quieto.
 
 // ---------- Íconos (dibujados en una caja de 24x24) ----------
 const iconos: Record<string, string> = {
@@ -34,7 +36,9 @@ const iconos: Record<string, string> = {
 };
 
 // ---------- Modelos de datos ----------
-// Cada modelo: ancho y alto (en unidades), nodos [ícono, x, y] y conexiones [desde, hasta].
+// Cada modelo: nodos [ícono, x, y] y conexiones [desde, hasta]. Las posiciones x/y
+// de aquí solo se usan para saber el orden del flujo; en pantalla los nodos se
+// reparten de forma desordenada (ver más abajo).
 type Modelo = { w: number; h: number; nodos: [string, number, number][]; enlaces: [number, number][] };
 const modelos: Modelo[] = [
   // 1. Base de datos + nube → transformación (ETL) → gráfico de líneas
@@ -49,30 +53,7 @@ const modelos: Modelo[] = [
   { w: 150, h: 110, nodos: [['file', 16, 18], ['db', 16, 55], ['cloud', 16, 92], ['gear', 75, 55], ['bars', 134, 55]], enlaces: [[0, 3], [1, 3], [2, 3], [3, 4]] },
 ];
 
-// Convierte un modelo en el contenido de un <svg>: íconos + flechas entre ellos
-const TAM = 22; // tamaño de cada ícono (unidades)
-function dibujarModelo(m: Modelo) {
-  const flechas = m.enlaces.map(([a, b]) => {
-    const [, x1, y1] = m.nodos[a];
-    const [, x2, y2] = m.nodos[b];
-    const d = Math.hypot(x2 - x1, y2 - y1);
-    const ux = (x2 - x1) / d, uy = (y2 - y1) / d;
-    const sx = x1 + ux * 15, sy = y1 + uy * 15; // parte desde el borde del ícono
-    const ex = x2 - ux * 15, ey = y2 - uy * 15; // termina antes del siguiente
-    // Punta de flecha
-    const px = -uy, py = ux;
-    const p1 = `${(ex - ux * 4 + px * 2.6).toFixed(1)} ${(ey - uy * 4 + py * 2.6).toFixed(1)}`;
-    const p2 = `${(ex - ux * 4 - px * 2.6).toFixed(1)} ${(ey - uy * 4 - py * 2.6).toFixed(1)}`;
-    return `<path class="enlace" d="M${sx.toFixed(1)} ${sy.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}M${p1}L${ex.toFixed(1)} ${ey.toFixed(1)}L${p2}"/>`;
-  });
-  const nodos = m.nodos.map(([tipo, x, y]) =>
-    `<g transform="translate(${x - TAM / 2} ${y - TAM / 2}) scale(${TAM / 24})">${iconos[tipo]}</g>`
-  );
-  return flechas.join('') + nodos.join('');
-}
-
-// ---------- Posiciones aleatorias (con semilla) ----------
-// Generador pseudo-aleatorio con semilla (algoritmo mulberry32)
+// ---------- Aleatorio con semilla (algoritmo mulberry32) ----------
 function crearAleatorio(semilla: number) {
   return function () {
     semilla |= 0;
@@ -85,55 +66,163 @@ function crearAleatorio(semilla: number) {
 const rnd = crearAleatorio(2026);
 const entre = (min: number, max: number) => min + (max - min) * rnd();
 
-// Capas de profundidad: cantidad, escala (px por unidad), opacidad y duración (s)
+// Nivel de cada nodo en el flujo (0 = fuente, luego 1, 2...), según sus conexiones
+function niveles(m: Modelo) {
+  const nivel = m.nodos.map(() => 0);
+  for (let paso = 0; paso < m.nodos.length; paso++)
+    for (const [a, b] of m.enlaces) nivel[b] = Math.max(nivel[b], nivel[a] + 1);
+  return nivel;
+}
+
+// Reparte los nodos de un modelo de forma desordenada: el flujo avanza en una
+// dirección al azar (no siempre horizontal) y cada nodo se corre un poco.
+function repartir(m: Modelo, tam: number) {
+  const nivel = niveles(m);
+  const ang = entre(0, Math.PI * 2);
+  const paso = tam * entre(2.6, 3.4);
+  const ux = Math.cos(ang), uy = Math.sin(ang);
+  const puestos: { x: number; y: number }[] = [];
+  nivel.forEach((nv, i) => {
+    const mismos = nivel.filter((v) => v === nv);
+    const orden = nivel.slice(0, i).filter((v) => v === nv).length;
+    const lateral = (orden - (mismos.length - 1) / 2) * tam * entre(1.6, 2.3);
+    puestos.push({
+      x: ux * nv * paso - uy * lateral + entre(-0.5, 0.5) * tam,
+      y: uy * nv * paso + ux * lateral + entre(-0.5, 0.5) * tam,
+    });
+  });
+  // Centra el modelo en su punto de anclaje
+  const cx = puestos.reduce((s, p) => s + p.x, 0) / puestos.length;
+  const cy = puestos.reduce((s, p) => s + p.y, 0) / puestos.length;
+  return puestos.map((p) => ({ x: p.x - cx, y: p.y - cy }));
+}
+
+// Capas de profundidad: cantidad, tamaño del ícono (px), opacidad y duración (s)
 const capas = [
-  { n: 6, k: 0.85, o: 0.16, dMin: 80, dMax: 100 }, // lejos
-  { n: 6, k: 1.15, o: 0.24, dMin: 56, dMax: 70 },  // medio
-  { n: 3, k: 1.5, o: 0.32, dMin: 40, dMax: 48 },   // cerca
+  { n: 6, tam: 20, o: 0.16, dMin: 80, dMax: 100 }, // lejos
+  { n: 6, tam: 28, o: 0.24, dMin: 56, dMax: 70 },  // medio
+  { n: 3, tam: 38, o: 0.32, dMin: 40, dMax: 48 },  // cerca
 ];
 
-// Para que no se amontonen: cada modelo va en una "columna" distinta de la
-// pantalla y parte en un momento distinto de su recorrido.
+// Cada modelo va en una "columna" distinta y parte desde otra altura, para que no se amontonen
 const columnas = 6;
 let cuenta = 0;
-const items = capas.flatMap((c) =>
+const grupos = capas.flatMap((c) =>
   Array.from({ length: c.n }, () => {
     const i = cuenta++;
-    const m = modelos[i % modelos.length]; // se reparten los 5 modelos
+    const m = modelos[i % modelos.length];
     const d = entre(c.dMin, c.dMax);
-    const columna = (i * 5) % columnas;     // 0..5, saltando para mezclar capas
-    const fase = (i * 0.618) % 1;           // reparte la altura de partida
-    const r0 = entre(-6, 6);
+    const puestos = repartir(m, c.tam);
     return {
-      svg: dibujarModelo(m),
-      vb: `0 0 ${m.w} ${m.h}`,
-      w: Math.round(m.w * c.k),
-      h: Math.round(m.h * c.k),
-      x: (columna * (100 / columnas) + entre(-3, 6)).toFixed(1), // posición horizontal (% del ancho)
-      y: entre(5, 85).toFixed(1),        // posición fija si se reduce el movimiento
+      id: i,
+      enlaces: m.enlaces.map(([a, b]) => `${a}-${b}`).join(' '),
+      x: (columna(i) * (100 / columnas) + entre(2, 12)).toFixed(1),
+      y: entre(10, 85).toFixed(1),
       o: c.o,
       d: d.toFixed(1),
-      delay: (-fase * d).toFixed(1),     // negativo: ya están repartidos al cargar
-      r0: r0.toFixed(1),
-      r1: (r0 + entre(-6, 6)).toFixed(1),
-      sw: Math.round(entre(6, 20)),      // vaivén lateral (px)
-      swd: entre(6, 12).toFixed(1),
+      delay: (-((i * 0.618) % 1) * d).toFixed(1),
+      nodos: m.nodos.map(([tipo], j) => ({
+        svg: iconos[tipo],
+        dx: puestos[j].x.toFixed(1),
+        dy: puestos[j].y.toFixed(1),
+        s: c.tam,
+        fx: Math.round(entre(4, 14)),        // cuánto se mece cada ícono (px)
+        fy: Math.round(entre(4, 14)),
+        fd: entre(4, 9).toFixed(1),          // en cuántos segundos
+        fdel: (-entre(0, 9)).toFixed(1),
+        r: entre(-12, 12).toFixed(1),        // giro leve
+      })),
     };
   })
 );
+function columna(i: number) { return (i * 5) % columnas; }
 ---
 <div class="floating-bg" aria-hidden="true">
-  {items.map((it) => (
+  <!-- Conexiones entre los íconos de cada modelo -->
+  <canvas class="links" data-links></canvas>
+  {grupos.map((g) => (
     <div
-      class="fl"
-      style={`--x:${it.x}%;--y:${it.y}%;--w:${it.w}px;--h:${it.h}px;--o:${it.o};--d:${it.d}s;--delay:${it.delay}s;--r0:${it.r0}deg;--r1:${it.r1}deg;--sw:${it.sw}px;--swd:${it.swd}s`}
+      class="modelo"
+      data-enlaces={g.enlaces}
+      style={`--x:${g.x}%;--y:${g.y}%;--o:${g.o};--d:${g.d}s;--delay:${g.delay}s`}
     >
-      <div class="sway">
-        <svg viewBox={it.vb} set:html={it.svg} />
-      </div>
+      {g.nodos.map((n) => (
+        <div
+          class="nodo"
+          style={`--dx:${n.dx}px;--dy:${n.dy}px;--s:${n.s}px;--fx:${n.fx}px;--fy:${n.fy}px;--fd:${n.fd}s;--fdel:${n.fdel}s;--r:${n.r}deg`}
+        >
+          <svg viewBox="0 0 24 24" set:html={n.svg} />
+        </div>
+      ))}
     </div>
   ))}
 </div>
+
+<script>
+  // Dibuja las conexiones de cada modelo siguiendo a sus íconos, con una
+  // pequeña punta de flecha que indica hacia dónde va el dato.
+  const lienzo = document.querySelector<HTMLCanvasElement>('[data-links]');
+  const ctx = lienzo?.getContext('2d');
+  if (lienzo && ctx) {
+    const modelos = [...document.querySelectorAll<HTMLElement>('.floating-bg .modelo')].map((el) => ({
+      nodos: [...el.querySelectorAll<HTMLElement>('.nodo')],
+      enlaces: (el.dataset.enlaces || '').split(' ').map((e) => e.split('-').map(Number)),
+      opacidad: parseFloat(getComputedStyle(el).opacity) || 0.2,
+    }));
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let ancho = 0, alto = 0;
+
+    const ajustar = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      ancho = innerWidth; alto = innerHeight;
+      lienzo.width = ancho * dpr; lienzo.height = alto * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const dibujar = () => {
+      ctx.clearRect(0, 0, ancho, alto);
+      ctx.lineWidth = 1;
+      for (const m of modelos) {
+        const pos = m.nodos.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width * 0.62 };
+        });
+        // Si el modelo está oculto o fuera de la pantalla, no se dibuja
+        if (pos[0].r === 0 || pos.every((p) => p.y < -80 || p.y > alto + 80)) continue;
+        const intensidad = ancho < 600 ? 1 : 1.4; // más suave en celular
+        ctx.strokeStyle = `rgba(92, 200, 255, ${(m.opacidad * intensidad).toFixed(3)})`;
+        ctx.beginPath();
+        for (const [a, b] of m.enlaces) {
+          const A = pos[a], B = pos[b];
+          const d = Math.hypot(B.x - A.x, B.y - A.y);
+          if (d <= A.r + B.r + 4) continue;
+          const ux = (B.x - A.x) / d, uy = (B.y - A.y) / d;
+          const ex = B.x - ux * B.r, ey = B.y - uy * B.r;
+          ctx.moveTo(A.x + ux * A.r, A.y + uy * A.r);
+          ctx.lineTo(ex, ey);
+          // Punta de flecha
+          const t = Math.max(3, B.r * 0.25);
+          ctx.moveTo(ex - ux * t - uy * t * 0.65, ey - uy * t + ux * t * 0.65);
+          ctx.lineTo(ex, ey);
+          ctx.lineTo(ex - ux * t + uy * t * 0.65, ey - uy * t - ux * t * 0.65);
+        }
+        ctx.stroke();
+      }
+    };
+
+    ajustar();
+    addEventListener('resize', () => { ajustar(); if (quieto) dibujar(); });
+    if (quieto) {
+      dibujar();
+    } else {
+      const cuadro = () => {
+        if (!document.hidden) dibujar();
+        requestAnimationFrame(cuadro);
+      };
+      requestAnimationFrame(cuadro);
+    }
+  }
+</script>
 
 <style>
   /* Capa fija detrás de todo el contenido */
@@ -141,45 +230,47 @@ const items = capas.flatMap((c) =>
     position: fixed; inset: 0; z-index: 0;
     overflow: hidden; pointer-events: none; /* no interfiere con clics */
   }
+  .links { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-  /* Cada modelo sube desde abajo de la pantalla hasta salir por arriba */
-  .fl {
-    position: absolute; left: var(--x); top: 0;
-    width: var(--w); height: var(--h);
+  /* Cada modelo es un punto de anclaje que sube por la pantalla */
+  .modelo {
+    position: absolute; left: var(--x); top: 0; width: 0; height: 0;
     opacity: var(--o);
     animation: subir var(--d) linear var(--delay) infinite;
     will-change: transform;
   }
   @keyframes subir {
-    from { transform: translate3d(0, 110vh, 0) rotate(var(--r0)); }
-    to   { transform: translate3d(0, -30vh, 0) rotate(var(--r1)); }
+    from { transform: translate3d(0, 120vh, 0); }
+    to   { transform: translate3d(0, -30vh, 0); }
+  }
+
+  /* Cada ícono se ubica alrededor del anclaje y se mece por su cuenta */
+  .nodo {
+    position: absolute;
+    left: calc(var(--dx) - var(--s) / 2); top: calc(var(--dy) - var(--s) / 2);
+    width: var(--s); height: var(--s);
+    animation: mecer var(--fd) ease-in-out var(--fdel) infinite alternate;
+  }
+  @keyframes mecer {
+    from { transform: translate(calc(var(--fx) * -1), calc(var(--fy) * -1)) rotate(calc(var(--r) * -1)); }
+    to   { transform: translate(var(--fx), var(--fy)) rotate(var(--r)); }
   }
 
   /* En celular los modelos se achican para no saturar la pantalla */
+  /* y se muestra solo la mitad de ellos */
   @media (max-width: 600px) {
-    .fl { width: calc(var(--w) * .6); height: calc(var(--h) * .6); }
+    .modelo { scale: .65; }
+    .modelo:nth-of-type(even) { display: none; }
   }
 
-  /* Vaivén lateral suave */
-  .sway { width: 100%; height: 100%; animation: vaiven var(--swd) ease-in-out infinite alternate; }
-  @keyframes vaiven {
-    from { transform: translateX(calc(var(--sw) * -1)); }
-    to   { transform: translateX(var(--sw)); }
-  }
-
-  /* Trazo fino celeste; el grosor no cambia con el tamaño del modelo */
-  svg { width: 100%; height: 100%; display: block; overflow: visible; }
-  svg :global(*) {
-    fill: none; stroke: var(--accent); stroke-width: 1.2;
-    stroke-linecap: round; stroke-linejoin: round;
-    vector-effect: non-scaling-stroke;
-  }
+  /* Íconos de trazo fino celeste */
+  svg { width: 100%; height: 100%; display: block; }
+  svg :global(*) { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
   svg :global(.grueso) { stroke-width: 2.2; }
-  svg :global(.enlace) { stroke-width: 1; opacity: .7; }
 
-  /* Movimiento reducido: modelos quietos, repartidos por la pantalla */
+  /* Movimiento reducido: todo quieto, repartido por la pantalla */
   @media (prefers-reduced-motion: reduce) {
-    .fl { animation: none; top: var(--y); transform: rotate(var(--r0)); }
-    .sway { animation: none; }
+    .modelo { animation: none; top: var(--y); }
+    .nodo { animation: none; }
   }
 </style>
