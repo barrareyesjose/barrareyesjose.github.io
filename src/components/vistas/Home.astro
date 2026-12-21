@@ -258,7 +258,8 @@ const stack = [
   .stack-item p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
 
   .contact { margin-top: 80px; }
-  .contact-inner { padding-top: 100px; padding-bottom: 100px; display: flex; flex-wrap: wrap; gap: 40px; justify-content: space-between; align-items: flex-end; }
+  .contact-inner { padding-top: 100px; padding-bottom: 200px; /* más espacio abajo: al llegar al final, el contacto queda centrado */ display: flex; flex-wrap: wrap; gap: 40px; justify-content: space-between; align-items: flex-end; }
+  @media (max-width: 600px) { .contact-inner { padding-bottom: 120px; } } /* en celular, algo menos */
   .contact-text { display: flex; flex-direction: column; gap: 16px; max-width: 640px; }
   .contact-title { font-size: clamp(36px, 5vw, 64px); line-height: 1.02; letter-spacing: -0.03em; }
   .contact-text p { margin: 0; font-size: 17px; line-height: 1.6; color: var(--muted); }
