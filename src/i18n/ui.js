@@ -14,7 +14,7 @@ export const idiomaPorDefecto = 'es';
 
 export const textos = {
   es: {
-    'meta.title': 'José Barra · Analista de Datos y BI',
+    'meta.title': 'José Barra · Portafolio',
     'meta.description': 'Portafolio de análisis de datos y business intelligence de José Barra: SQL, Power BI y Python.',
     'skip': 'Saltar al contenido',
     'nav.aria': 'Principal',
@@ -66,7 +66,7 @@ export const textos = {
     'footer.query': 'SELECT * FROM ideas WHERE útiles = TRUE;',
   },
   en: {
-    'meta.title': 'José Barra · Data & BI Analyst',
+    'meta.title': 'José Barra · Portfolio',
     'meta.description': 'Data analysis and business intelligence portfolio of José Barra: SQL, Power BI and Python.',
     'skip': 'Skip to content',
     'nav.aria': 'Main',
